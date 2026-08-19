@@ -1,0 +1,259 @@
+// This Pine Script(R) code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// OpenAI - Nifty Weighted Leader Pressure
+
+//@version=6
+indicator("Nifty Weighted Leader Pressure Pane", shorttitle="Nifty Leader Pane", overlay=false, max_labels_count=20)
+
+groupCore = "Core"
+groupLeaders = "Leaders"
+groupThresholds = "Thresholds"
+groupStyle = "Style"
+
+panelCorner = input.string("Top Right", "Panel Corner", options=["Top Left", "Top Right", "Bottom Left", "Bottom Right"], group=groupCore)
+rvolLen = input.int(20, "RVOL Length", minval=5, group=groupCore)
+rangeLookback = input.int(20, "Range Lookback", minval=5, maxval=100, group=groupCore)
+supportNearAtr = input.float(0.60, "Near Level ATR", minval=0.10, step=0.05, group=groupCore)
+effortThreshold = input.float(0.12, "Effort Threshold", minval=0.01, step=0.01, group=groupCore)
+
+tf1 = input.timeframe("15", "TF 1", group=groupCore)
+tf2 = input.timeframe("60", "TF 2", group=groupCore)
+tf3 = input.timeframe("240", "TF 3", group=groupCore)
+tf4 = input.timeframe("1D", "TF 4", group=groupCore)
+
+leader1 = input.symbol("NSE:HDFCBANK", "Leader 1", group=groupLeaders)
+leaderW1 = input.float(19.01, "Leader 1 Weight", minval=0.0, step=0.01, group=groupLeaders)
+leader2 = input.symbol("NSE:ICICIBANK", "Leader 2", group=groupLeaders)
+leaderW2 = input.float(14.11, "Leader 2 Weight", minval=0.0, step=0.01, group=groupLeaders)
+leader3 = input.symbol("NSE:RELIANCE", "Leader 3", group=groupLeaders)
+leaderW3 = input.float(9.20, "Leader 3 Weight", minval=0.0, step=0.01, group=groupLeaders)
+leader4 = input.symbol("NSE:INFY", "Leader 4", group=groupLeaders)
+leaderW4 = input.float(7.55, "Leader 4 Weight", minval=0.0, step=0.01, group=groupLeaders)
+leader5 = input.symbol("NSE:TCS", "Leader 5", group=groupLeaders)
+leaderW5 = input.float(7.12, "Leader 5 Weight", minval=0.0, step=0.01, group=groupLeaders)
+leader6 = input.symbol("NSE:HINDUNILVR", "Leader 6", group=groupLeaders)
+leaderW6 = input.float(5.01, "Leader 6 Weight", minval=0.0, step=0.01, group=groupLeaders)
+leader7 = input.symbol("NSE:ITC", "Leader 7", group=groupLeaders)
+leaderW7 = input.float(4.31, "Leader 7 Weight", minval=0.0, step=0.01, group=groupLeaders)
+leader8 = input.symbol("NSE:LT", "Leader 8", group=groupLeaders)
+leaderW8 = input.float(4.02, "Leader 8 Weight", minval=0.0, step=0.01, group=groupLeaders)
+
+activeThresh = input.float(1.0, "Active RVOL", minval=0.1, step=0.1, group=groupThresholds)
+hotThresh = input.float(1.5, "Hot RVOL", minval=0.2, step=0.1, group=groupThresholds)
+dispersionHigh = input.float(0.45, "High Dispersion", minval=0.05, step=0.05, group=groupThresholds)
+
+supportColor = input.color(color.new(color.lime, 0), "Support Color", group=groupStyle)
+resistanceColor = input.color(color.new(color.red, 0), "Resistance Color", group=groupStyle)
+
+f_safe_div(float a, float b) =>
+    b == 0.0 ? 0.0 : a / b
+
+f_pack(int rvolLen_, int rangeLookback_) =>
+    float rng = math.max(high - low, syminfo.mintick)
+    float atr = ta.atr(14)
+    float rvol = f_safe_div(volume, ta.sma(volume, rvolLen_))
+    float effort = rvol * f_safe_div(close - open, rng)
+    float result = f_safe_div(math.abs(close - open), atr)
+    float closeLoc = f_safe_div(close - low, rng)
+    float acceptUp = close > ta.highest(high[1], math.min(rangeLookback_, 5)) ? 1.0 : 0.0
+    float acceptDn = close < ta.lowest(low[1], math.min(rangeLookback_, 5)) ? 1.0 : 0.0
+    float trend = close > ta.vwap(hlc3) and effort > effortThreshold ? 1.0 : close < ta.vwap(hlc3) and effort < -effortThreshold ? -1.0 : 0.0
+    float rangeHigh = ta.highest(high, rangeLookback_)
+    float rangeLow = ta.lowest(low, rangeLookback_)
+    float distSupAtr = f_safe_div(math.max(close - rangeLow, 0), atr)
+    float distResAtr = f_safe_div(math.max(rangeHigh - close, 0), atr)
+    [rvol, effort, result, closeLoc, acceptUp, acceptDn, trend, distSupAtr, distResAtr]
+
+f_row_metrics(string tf, string sym1, float w1, string sym2, float w2, string sym3, float w3, string sym4, float w4, string sym5, float w5, string sym6, float w6, string sym7, float w7, string sym8, float w8) =>
+    [rv1, ef1, rs1, cl1, acU1, acD1, tr1, ds1, dr1] = request.security(sym1, tf, f_pack(rvolLen, rangeLookback), barmerge.gaps_off, barmerge.lookahead_off)
+    [rv2, ef2, rs2, cl2, acU2, acD2, tr2, ds2, dr2] = request.security(sym2, tf, f_pack(rvolLen, rangeLookback), barmerge.gaps_off, barmerge.lookahead_off)
+    [rv3, ef3, rs3, cl3, acU3, acD3, tr3, ds3, dr3] = request.security(sym3, tf, f_pack(rvolLen, rangeLookback), barmerge.gaps_off, barmerge.lookahead_off)
+    [rv4, ef4, rs4, cl4, acU4, acD4, tr4, ds4, dr4] = request.security(sym4, tf, f_pack(rvolLen, rangeLookback), barmerge.gaps_off, barmerge.lookahead_off)
+    [rv5, ef5, rs5, cl5, acU5, acD5, tr5, ds5, dr5] = request.security(sym5, tf, f_pack(rvolLen, rangeLookback), barmerge.gaps_off, barmerge.lookahead_off)
+    [rv6, ef6, rs6, cl6, acU6, acD6, tr6, ds6, dr6] = request.security(sym6, tf, f_pack(rvolLen, rangeLookback), barmerge.gaps_off, barmerge.lookahead_off)
+    [rv7, ef7, rs7, cl7, acU7, acD7, tr7, ds7, dr7] = request.security(sym7, tf, f_pack(rvolLen, rangeLookback), barmerge.gaps_off, barmerge.lookahead_off)
+    [rv8, ef8, rs8, cl8, acU8, acD8, tr8, ds8, dr8] = request.security(sym8, tf, f_pack(rvolLen, rangeLookback), barmerge.gaps_off, barmerge.lookahead_off)
+
+    float weightTotal = w1 + w2 + w3 + w4 + w5 + w6 + w7 + w8
+    float weightedRvol = f_safe_div(rv1 * w1 + rv2 * w2 + rv3 * w3 + rv4 * w4 + rv5 * w5 + rv6 * w6 + rv7 * w7 + rv8 * w8, weightTotal)
+    float weightedEffort = f_safe_div(ef1 * w1 + ef2 * w2 + ef3 * w3 + ef4 * w4 + ef5 * w5 + ef6 * w6 + ef7 * w7 + ef8 * w8, weightTotal)
+    float weightedResult = f_safe_div(rs1 * w1 + rs2 * w2 + rs3 * w3 + rs4 * w4 + rs5 * w5 + rs6 * w6 + rs7 * w7 + rs8 * w8, weightTotal)
+    float weightedCloseQ = f_safe_div(cl1 * w1 + cl2 * w2 + cl3 * w3 + cl4 * w4 + cl5 * w5 + cl6 * w6 + cl7 * w7 + cl8 * w8, weightTotal)
+    float acceptUpWeight = (acU1 == 1.0 ? w1 : 0) + (acU2 == 1.0 ? w2 : 0) + (acU3 == 1.0 ? w3 : 0) + (acU4 == 1.0 ? w4 : 0) + (acU5 == 1.0 ? w5 : 0) + (acU6 == 1.0 ? w6 : 0) + (acU7 == 1.0 ? w7 : 0) + (acU8 == 1.0 ? w8 : 0)
+    float acceptDnWeight = (acD1 == 1.0 ? w1 : 0) + (acD2 == 1.0 ? w2 : 0) + (acD3 == 1.0 ? w3 : 0) + (acD4 == 1.0 ? w4 : 0) + (acD5 == 1.0 ? w5 : 0) + (acD6 == 1.0 ? w6 : 0) + (acD7 == 1.0 ? w7 : 0) + (acD8 == 1.0 ? w8 : 0)
+    float weightedTrend = f_safe_div(tr1 * w1 + tr2 * w2 + tr3 * w3 + tr4 * w4 + tr5 * w5 + tr6 * w6 + tr7 * w7 + tr8 * w8, weightTotal)
+    float supportWeight = (ds1 <= supportNearAtr ? w1 : 0) + (ds2 <= supportNearAtr ? w2 : 0) + (ds3 <= supportNearAtr ? w3 : 0) + (ds4 <= supportNearAtr ? w4 : 0) + (ds5 <= supportNearAtr ? w5 : 0) + (ds6 <= supportNearAtr ? w6 : 0) + (ds7 <= supportNearAtr ? w7 : 0) + (ds8 <= supportNearAtr ? w8 : 0)
+    float resistanceWeight = (dr1 <= supportNearAtr ? w1 : 0) + (dr2 <= supportNearAtr ? w2 : 0) + (dr3 <= supportNearAtr ? w3 : 0) + (dr4 <= supportNearAtr ? w4 : 0) + (dr5 <= supportNearAtr ? w5 : 0) + (dr6 <= supportNearAtr ? w6 : 0) + (dr7 <= supportNearAtr ? w7 : 0) + (dr8 <= supportNearAtr ? w8 : 0)
+    float avgTrend = weightedTrend
+    float disp = math.sqrt(f_safe_div(w1 * math.pow(tr1 - avgTrend, 2) + w2 * math.pow(tr2 - avgTrend, 2) + w3 * math.pow(tr3 - avgTrend, 2) + w4 * math.pow(tr4 - avgTrend, 2) + w5 * math.pow(tr5 - avgTrend, 2) + w6 * math.pow(tr6 - avgTrend, 2) + w7 * math.pow(tr7 - avgTrend, 2) + w8 * math.pow(tr8 - avgTrend, 2), weightTotal))
+    [weightedRvol, weightedEffort, weightedResult, weightedCloseQ, acceptUpWeight, acceptDnWeight, weightedTrend, supportWeight, resistanceWeight, disp]
+
+f_trend_text(float trend_) =>
+    trend_ > 0.20 ? "BULL" : trend_ < -0.20 ? "BEAR" : "MIXED"
+
+f_outcome(float supportWeight_, float resistanceWeight_, float rvol_, float effort_) =>
+    supportWeight_ >= 25 and effort_ > effortThreshold and rvol_ >= activeThresh ? "BOUNCE" :
+     supportWeight_ >= 25 and effort_ < -effortThreshold and rvol_ >= activeThresh ? "BREAK DN" :
+     resistanceWeight_ >= 25 and effort_ > effortThreshold and rvol_ >= activeThresh ? "BREAK UP" :
+     resistanceWeight_ >= 25 and effort_ < -effortThreshold and rvol_ >= activeThresh ? "REJECT" :
+     rvol_ < activeThresh ? "COMPRESS" : "WAIT"
+
+f_color_text(string txt) =>
+    txt == "BULL" or txt == "BOUNCE" or txt == "BREAK UP" ? color.new(color.lime, 55) :
+     txt == "BEAR" or txt == "BREAK DN" or txt == "REJECT" ? color.new(color.red, 55) :
+     txt == "COMPRESS" ? color.new(color.orange, 65) : color.new(color.gray, 70)
+
+f_rvol_color(float x) =>
+    x >= hotThresh ? color.new(color.orange, 0) :
+     x >= activeThresh ? color.new(color.teal, 0) :
+     color.new(color.gray, 40)
+
+// Force TradingView to keep this indicator in its own pane.
+plot(0, "Pane Anchor", color=color.new(color.gray, 100), display=display.none)
+
+f_er(float effort_, float result_) =>
+    f_safe_div(result_, math.max(math.abs(effort_), 0.01))
+
+f_dir_er(float effort_, float result_) =>
+    effort_ == 0.0 ? 0.0 : math.sign(effort_) * f_er(effort_, result_)
+
+f_velocity(float result_) =>
+    result_ >= 0.60 ? "FAST" :
+     result_ >= 0.30 ? "MED" : "SLOW"
+
+f_operator(float rvol_, float effort_, float result_, float closeQ_, float acceptUpW_, float acceptDnW_) =>
+    rvol_ >= activeThresh and result_ < 0.20 and closeQ_ > 0.55 ? "PASSIVE UP" :
+     rvol_ >= activeThresh and result_ < 0.20 and closeQ_ < 0.45 ? "PASSIVE DN" :
+     rvol_ >= activeThresh and result_ >= 0.35 and acceptUpW_ >= 20 ? "AGGR UP" :
+     rvol_ >= activeThresh and result_ >= 0.35 and acceptDnW_ >= 20 ? "AGGR DN" : "NEUTRAL"
+
+[wrv1, wef1, wrs1, wcl1, acUp1, acDn1, wtr1, sup1, res1, dsp1] = f_row_metrics(tf1, leader1, leaderW1, leader2, leaderW2, leader3, leaderW3, leader4, leaderW4, leader5, leaderW5, leader6, leaderW6, leader7, leaderW7, leader8, leaderW8)
+[wrv2, wef2, wrs2, wcl2, acUp2, acDn2, wtr2, sup2, res2, dsp2] = f_row_metrics(tf2, leader1, leaderW1, leader2, leaderW2, leader3, leaderW3, leader4, leaderW4, leader5, leaderW5, leader6, leaderW6, leader7, leaderW7, leader8, leaderW8)
+[wrv3, wef3, wrs3, wcl3, acUp3, acDn3, wtr3, sup3, res3, dsp3] = f_row_metrics(tf3, leader1, leaderW1, leader2, leaderW2, leader3, leaderW3, leader4, leaderW4, leader5, leaderW5, leader6, leaderW6, leader7, leaderW7, leader8, leaderW8)
+[wrv4, wef4, wrs4, wcl4, acUp4, acDn4, wtr4, sup4, res4, dsp4] = f_row_metrics(tf4, leader1, leaderW1, leader2, leaderW2, leader3, leaderW3, leader4, leaderW4, leader5, leaderW5, leader6, leaderW6, leader7, leaderW7, leader8, leaderW8)
+
+trend1 = f_trend_text(wtr1)
+trend2 = f_trend_text(wtr2)
+trend3 = f_trend_text(wtr3)
+trend4 = f_trend_text(wtr4)
+out1 = f_outcome(sup1, res1, wrv1, wef1)
+out2 = f_outcome(sup2, res2, wrv2, wef2)
+out3 = f_outcome(sup3, res3, wrv3, wef3)
+out4 = f_outcome(sup4, res4, wrv4, wef4)
+er1 = f_er(wef1, wrs1)
+er2 = f_er(wef2, wrs2)
+er3 = f_er(wef3, wrs3)
+er4 = f_er(wef4, wrs4)
+dirEr1 = f_dir_er(wef1, wrs1)
+dirEr2 = f_dir_er(wef2, wrs2)
+dirEr3 = f_dir_er(wef3, wrs3)
+dirEr4 = f_dir_er(wef4, wrs4)
+vel1 = f_velocity(wrs1)
+vel2 = f_velocity(wrs2)
+vel3 = f_velocity(wrs3)
+vel4 = f_velocity(wrs4)
+op1 = f_operator(wrv1, wef1, wrs1, wcl1, acUp1, acDn1)
+op2 = f_operator(wrv2, wef2, wrs2, wcl2, acUp2, acDn2)
+op3 = f_operator(wrv3, wef3, wrs3, wcl3, acUp3, acDn3)
+op4 = f_operator(wrv4, wef4, wrs4, wcl4, acUp4, acDn4)
+acc1 = acUp1 >= 20 ? "UP" : acDn1 >= 20 ? "DN" : "NO"
+acc2 = acUp2 >= 20 ? "UP" : acDn2 >= 20 ? "DN" : "NO"
+acc3 = acUp3 >= 20 ? "UP" : acDn3 >= 20 ? "DN" : "NO"
+acc4 = acUp4 >= 20 ? "UP" : acDn4 >= 20 ? "DN" : "NO"
+indexEff1 = request.security(syminfo.tickerid, tf1, ta.atr(14) == 0.0 ? 0.0 : (close - open) / ta.atr(14), barmerge.gaps_off, barmerge.lookahead_off)
+indexEff2 = request.security(syminfo.tickerid, tf2, ta.atr(14) == 0.0 ? 0.0 : (close - open) / ta.atr(14), barmerge.gaps_off, barmerge.lookahead_off)
+indexEff3 = request.security(syminfo.tickerid, tf3, ta.atr(14) == 0.0 ? 0.0 : (close - open) / ta.atr(14), barmerge.gaps_off, barmerge.lookahead_off)
+indexEff4 = request.security(syminfo.tickerid, tf4, ta.atr(14) == 0.0 ? 0.0 : (close - open) / ta.atr(14), barmerge.gaps_off, barmerge.lookahead_off)
+div1 = wef1 > effortThreshold and indexEff1 < 0 ? "LEAD UP" : wef1 < -effortThreshold and indexEff1 > 0 ? "LEAD DN" : "ALIGNED"
+div2 = wef2 > effortThreshold and indexEff2 < 0 ? "LEAD UP" : wef2 < -effortThreshold and indexEff2 > 0 ? "LEAD DN" : "ALIGNED"
+div3 = wef3 > effortThreshold and indexEff3 < 0 ? "LEAD UP" : wef3 < -effortThreshold and indexEff3 > 0 ? "LEAD DN" : "ALIGNED"
+div4 = wef4 > effortThreshold and indexEff4 < 0 ? "LEAD UP" : wef4 < -effortThreshold and indexEff4 > 0 ? "LEAD DN" : "ALIGNED"
+
+leaderPressure = wrv1 >= activeThresh and wrv2 >= activeThresh and wef1 > effortThreshold and wef2 > effortThreshold ? "BUY PRESSURE" :
+     wrv1 >= activeThresh and wrv2 >= activeThresh and wef1 < -effortThreshold and wef2 < -effortThreshold ? "SELL PRESSURE" : "MIXED"
+leaderBias = sup2 >= 25 and wef2 > effortThreshold and acUp2 >= 20 ? "SUPPORT CLUSTER" :
+     res2 >= 25 and wef2 < -effortThreshold and acDn2 >= 20 ? "RES CLUSTER" :
+     dsp2 >= dispersionHigh ? "HIGH DISPERSION" : "BALANCED"
+
+panelPos = panelCorner == "Top Left" ? position.top_left : panelCorner == "Bottom Left" ? position.bottom_left : panelCorner == "Bottom Right" ? position.bottom_right : position.top_right
+var table t = table.new(panelPos, 11, 7, bgcolor=color.new(color.black, 84), frame_color=color.new(color.white, 75), border_color=color.new(color.white, 80))
+
+if barstate.islast
+    table.cell(t, 0, 0, "NIFTY LEADER PRESSURE", text_color=color.white, bgcolor=color.new(color.blue, 70))
+    table.cell(t, 1, 0, "Pressure", text_color=color.white)
+    table.cell(t, 2, 0, leaderPressure, text_color=color.white, bgcolor=f_color_text(leaderPressure == "BUY PRESSURE" ? "BOUNCE" : leaderPressure == "SELL PRESSURE" ? "REJECT" : "COMPRESS"))
+    table.cell(t, 3, 0, "Bias", text_color=color.white)
+    table.cell(t, 4, 0, leaderBias, text_color=color.white, bgcolor=f_color_text(leaderBias == "SUPPORT CLUSTER" ? "BOUNCE" : leaderBias == "RES CLUSTER" ? "REJECT" : leaderBias == "HIGH DISPERSION" ? "COMPRESS" : "MIXED"), text_halign=text.align_left)
+    table.cell(t, 5, 0, "Range " + str.tostring(rangeLookback), text_color=color.white)
+    table.cell(t, 6, 0, "Near " + str.tostring(supportNearAtr, "#.00") + " ATR", text_color=color.white)
+
+    table.cell(t, 0, 1, "TF", text_color=color.white)
+    table.cell(t, 1, 1, "Trend", text_color=color.white)
+    table.cell(t, 2, 1, "RVOL", text_color=color.white)
+    table.cell(t, 3, 1, "Eff", text_color=color.white)
+    table.cell(t, 4, 1, "S %", text_color=color.white)
+    table.cell(t, 5, 1, "R %", text_color=color.white)
+    table.cell(t, 6, 1, "Read", text_color=color.white)
+    table.cell(t, 7, 1, "Res", text_color=color.white)
+    table.cell(t, 8, 1, "E/R", text_color=color.white)
+    table.cell(t, 9, 1, "Op", text_color=color.white)
+    table.cell(t, 10, 1, "Div", text_color=color.white)
+
+    table.cell(t, 0, 2, tf1, text_color=color.white)
+    table.cell(t, 1, 2, trend1, text_color=color.white, bgcolor=f_color_text(trend1))
+    table.cell(t, 2, 2, str.tostring(wrv1, "#.00"), text_color=color.white, bgcolor=f_rvol_color(wrv1))
+    table.cell(t, 3, 2, str.tostring(wef1, "#.00"), text_color=color.white, bgcolor=f_color_text(wef1 > effortThreshold ? "BOUNCE" : wef1 < -effortThreshold ? "REJECT" : "COMPRESS"))
+    table.cell(t, 4, 2, str.tostring(sup1, "#.0"), text_color=color.white)
+    table.cell(t, 5, 2, str.tostring(res1, "#.0"), text_color=color.white)
+    table.cell(t, 6, 2, out1, text_color=color.white, bgcolor=f_color_text(out1))
+    table.cell(t, 7, 2, vel1 + " " + str.tostring(wrs1, "#.00"), text_color=color.white)
+    table.cell(t, 8, 2, str.tostring(er1, "#.00") + " | " + str.tostring(dirEr1, "#.00"), text_color=color.white)
+    table.cell(t, 9, 2, op1 + " / " + acc1, text_color=color.white, bgcolor=f_color_text(op1 == "AGGR UP" ? "BOUNCE" : op1 == "AGGR DN" ? "REJECT" : op1 == "PASSIVE UP" or op1 == "PASSIVE DN" ? "COMPRESS" : "MIXED"))
+    table.cell(t, 10, 2, div1, text_color=color.white, bgcolor=f_color_text(div1 == "LEAD UP" ? "BOUNCE" : div1 == "LEAD DN" ? "REJECT" : "MIXED"))
+
+    table.cell(t, 0, 3, tf2, text_color=color.white)
+    table.cell(t, 1, 3, trend2, text_color=color.white, bgcolor=f_color_text(trend2))
+    table.cell(t, 2, 3, str.tostring(wrv2, "#.00"), text_color=color.white, bgcolor=f_rvol_color(wrv2))
+    table.cell(t, 3, 3, str.tostring(wef2, "#.00"), text_color=color.white, bgcolor=f_color_text(wef2 > effortThreshold ? "BOUNCE" : wef2 < -effortThreshold ? "REJECT" : "COMPRESS"))
+    table.cell(t, 4, 3, str.tostring(sup2, "#.0"), text_color=color.white)
+    table.cell(t, 5, 3, str.tostring(res2, "#.0"), text_color=color.white)
+    table.cell(t, 6, 3, out2, text_color=color.white, bgcolor=f_color_text(out2))
+    table.cell(t, 7, 3, vel2 + " " + str.tostring(wrs2, "#.00"), text_color=color.white)
+    table.cell(t, 8, 3, str.tostring(er2, "#.00") + " | " + str.tostring(dirEr2, "#.00"), text_color=color.white)
+    table.cell(t, 9, 3, op2 + " / " + acc2, text_color=color.white, bgcolor=f_color_text(op2 == "AGGR UP" ? "BOUNCE" : op2 == "AGGR DN" ? "REJECT" : op2 == "PASSIVE UP" or op2 == "PASSIVE DN" ? "COMPRESS" : "MIXED"))
+    table.cell(t, 10, 3, div2, text_color=color.white, bgcolor=f_color_text(div2 == "LEAD UP" ? "BOUNCE" : div2 == "LEAD DN" ? "REJECT" : "MIXED"))
+
+    table.cell(t, 0, 4, tf3, text_color=color.white)
+    table.cell(t, 1, 4, trend3, text_color=color.white, bgcolor=f_color_text(trend3))
+    table.cell(t, 2, 4, str.tostring(wrv3, "#.00"), text_color=color.white, bgcolor=f_rvol_color(wrv3))
+    table.cell(t, 3, 4, str.tostring(wef3, "#.00"), text_color=color.white, bgcolor=f_color_text(wef3 > effortThreshold ? "BOUNCE" : wef3 < -effortThreshold ? "REJECT" : "COMPRESS"))
+    table.cell(t, 4, 4, str.tostring(sup3, "#.0"), text_color=color.white)
+    table.cell(t, 5, 4, str.tostring(res3, "#.0"), text_color=color.white)
+    table.cell(t, 6, 4, out3, text_color=color.white, bgcolor=f_color_text(out3))
+    table.cell(t, 7, 4, vel3 + " " + str.tostring(wrs3, "#.00"), text_color=color.white)
+    table.cell(t, 8, 4, str.tostring(er3, "#.00") + " | " + str.tostring(dirEr3, "#.00"), text_color=color.white)
+    table.cell(t, 9, 4, op3 + " / " + acc3, text_color=color.white, bgcolor=f_color_text(op3 == "AGGR UP" ? "BOUNCE" : op3 == "AGGR DN" ? "REJECT" : op3 == "PASSIVE UP" or op3 == "PASSIVE DN" ? "COMPRESS" : "MIXED"))
+    table.cell(t, 10, 4, div3, text_color=color.white, bgcolor=f_color_text(div3 == "LEAD UP" ? "BOUNCE" : div3 == "LEAD DN" ? "REJECT" : "MIXED"))
+
+    table.cell(t, 0, 5, "Disp", text_color=color.white)
+    table.cell(t, 1, 5, str.tostring(dsp1, "#.00"), text_color=color.white, bgcolor=f_color_text(dsp1 >= dispersionHigh ? "COMPRESS" : "MIXED"))
+    table.cell(t, 2, 5, str.tostring(dsp2, "#.00"), text_color=color.white, bgcolor=f_color_text(dsp2 >= dispersionHigh ? "COMPRESS" : "MIXED"))
+    table.cell(t, 3, 5, str.tostring(dsp3, "#.00"), text_color=color.white, bgcolor=f_color_text(dsp3 >= dispersionHigh ? "COMPRESS" : "MIXED"))
+    table.cell(t, 4, 5, "Thr", text_color=color.white)
+    table.cell(t, 5, 5, str.tostring(dispersionHigh, "#.00"), text_color=color.white)
+    table.cell(t, 6, 5, str.tostring(dsp4, "#.00"), text_color=color.white, bgcolor=f_color_text(dsp4 >= dispersionHigh ? "COMPRESS" : "MIXED"))
+    table.cell(t, 7, 5, "", bgcolor=color.new(color.black, 84))
+    table.cell(t, 8, 5, "", bgcolor=color.new(color.black, 84))
+    table.cell(t, 9, 5, "", bgcolor=color.new(color.black, 84))
+    table.cell(t, 10, 5, "", bgcolor=color.new(color.black, 84))
+
+    table.cell(t, 0, 6, tf4, text_color=color.white)
+    table.cell(t, 1, 6, trend4, text_color=color.white, bgcolor=f_color_text(trend4))
+    table.cell(t, 2, 6, str.tostring(wrv4, "#.00"), text_color=color.white, bgcolor=f_rvol_color(wrv4))
+    table.cell(t, 3, 6, str.tostring(wef4, "#.00"), text_color=color.white, bgcolor=f_color_text(wef4 > effortThreshold ? "BOUNCE" : wef4 < -effortThreshold ? "REJECT" : "COMPRESS"))
+    table.cell(t, 4, 6, str.tostring(sup4, "#.0"), text_color=color.white)
+    table.cell(t, 5, 6, str.tostring(res4, "#.0"), text_color=color.white)
+    table.cell(t, 6, 6, out4, text_color=color.white, bgcolor=f_color_text(out4))
+    table.cell(t, 7, 6, vel4 + " " + str.tostring(wrs4, "#.00"), text_color=color.white)
+    table.cell(t, 8, 6, str.tostring(er4, "#.00") + " | " + str.tostring(dirEr4, "#.00"), text_color=color.white)
+    table.cell(t, 9, 6, op4 + " / " + acc4, text_color=color.white, bgcolor=f_color_text(op4 == "AGGR UP" ? "BOUNCE" : op4 == "AGGR DN" ? "REJECT" : op4 == "PASSIVE UP" or op4 == "PASSIVE DN" ? "COMPRESS" : "MIXED"))
+    table.cell(t, 10, 6, div4, text_color=color.white, bgcolor=f_color_text(div4 == "LEAD UP" ? "BOUNCE" : div4 == "LEAD DN" ? "REJECT" : "MIXED"))

@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Decision Cockpit</title>
+<style>
+:root {
+  --bg:#0b0e13; --surface:#12161e; --card:#181d28; --border:#232b3a; --border2:#2e3a50;
+  --ink:#e8edf5; --muted:#6b7a96; --dim:#3d4d66;
+  --bull:#00e5a0; --bull2:#00b87d; --bear:#ff4d6a; --bear2:#cc2a44;
+  --caution:#ffb830; --blue:#4da6ff;
+  --mono:monospace; --sans:system-ui,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);min-height:100vh;
+  background-image:radial-gradient(ellipse at 15% 0%,rgba(0,229,160,.05),transparent 50%)}
+
+/* ── TOPBAR ── */
+.topbar{position:sticky;top:0;z-index:100;background:rgba(11,14,19,.96);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--border);padding:0 18px;display:flex;align-items:center;
+  gap:10px;height:50px;flex-wrap:nowrap;overflow-x:auto}
+.tb-brand{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--bull);
+  letter-spacing:.1em;white-space:nowrap;flex-shrink:0}
+.tb-sep{flex:1;min-width:8px}
+.tb-time{font-family:var(--mono);font-size:10px;color:var(--muted);white-space:nowrap;flex-shrink:0}
+select,button{font:inherit}
+.tb-sel{background:var(--card);color:var(--ink);border:1px solid var(--border2);
+  border-radius:7px;padding:4px 8px;font-size:12px;flex-shrink:0}
+.tb-btn{border:1px solid var(--border2);border-radius:7px;padding:4px 11px;font-size:11px;
+  font-weight:700;cursor:pointer;transition:all .15s;white-space:nowrap;flex-shrink:0}
+.tb-btn.primary{background:var(--bull2);color:#001a0e;border-color:var(--bull)}
+.tb-btn.primary:hover{background:var(--bull)}
+.tb-btn.ghost{background:transparent;color:var(--muted)}
+.tb-btn.ghost:hover{color:var(--ink);border-color:var(--ink)}
+.tb-btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* ── STATUS ── */
+#statusBar{padding:4px 18px;font-size:11px;font-family:var(--mono);color:var(--muted);
+  background:var(--surface);border-bottom:1px solid var(--border);min-height:24px}
+#statusBar.err{color:var(--bear)}
+#statusBar.ok{color:var(--bull)}
+
+/* ── ERROR PANEL ── */
+#errPanel{display:none;margin:16px;border:1px solid rgba(255,77,106,.35);border-radius:14px;
+  background:rgba(255,77,106,.06);padding:22px}
+.ep-title{font-family:var(--mono);font-weight:700;font-size:14px;color:var(--bear);margin-bottom:12px}
+.ep-body{font-size:13px;line-height:1.8;color:var(--muted)}
+.ep-body code{background:var(--surface);border:1px solid var(--border2);border-radius:5px;
+  padding:1px 7px;font-family:var(--mono);font-size:12px;color:var(--ink)}
+.ep-steps{margin:12px 0 0 14px;display:grid;gap:5px}
+.ep-steps li{font-size:12px;color:var(--muted);line-height:1.6}
+.ep-steps li strong{color:var(--ink)}
+.port-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+.port-row input{background:var(--card);color:var(--ink);border:1px solid var(--border2);
+  border-radius:7px;padding:5px 9px;font-family:var(--mono);font-size:13px;width:90px}
+.port-row button{background:var(--bull2);color:#001a0e;border:none;border-radius:7px;
+  padding:5px 13px;font-size:12px;font-weight:700;cursor:pointer}
+
+/* ── SHELL ── */
+.shell{max-width:1620px;margin:0 auto;padding:14px 18px 36px;display:grid;gap:12px}
+
+/* ── HERO ── */
+.hero{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;
+  background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px 20px}
+.ring{width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-weight:700;font-size:9px;letter-spacing:.08em;text-transform:uppercase;
+  border:2px solid currentColor;transition:all .3s;flex-shrink:0;text-align:center;line-height:1.3}
+.ring.bull{color:var(--bull);background:rgba(0,229,160,.1);box-shadow:0 0 16px rgba(0,229,160,.2)}
+.ring.bear{color:var(--bear);background:rgba(255,77,106,.1);box-shadow:0 0 16px rgba(255,77,106,.2)}
+.ring.neutral{color:var(--caution);background:rgba(255,184,48,.07)}
+.ring.wait{color:var(--muted);background:rgba(107,122,150,.07)}
+@keyframes pb{0%,100%{box-shadow:0 0 0 0 rgba(0,229,160,.35)}50%{box-shadow:0 0 0 8px rgba(0,229,160,0)}}
+@keyframes pb2{0%,100%{box-shadow:0 0 0 0 rgba(255,77,106,.35)}50%{box-shadow:0 0 0 8px rgba(255,77,106,0)}}
+.ring.bull{animation:pb 2s infinite}
+.ring.bear{animation:pb2 2s infinite}
+.hero-mid{display:grid;gap:5px}
+.h-sym{font-family:var(--mono);font-size:17px;font-weight:700}
+.h-setup{font-size:14px;font-weight:600;line-height:1.4}
+.h-hint{font-size:11px;color:var(--muted);line-height:1.5}
+.h-vitals{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;min-width:200px}
+.vit{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:7px 9px}
+.vl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-family:var(--mono)}
+.vv{font-size:14px;font-weight:700;font-family:var(--mono);margin-top:2px}
+
+/* ── GRIDS ── */
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* ── PANEL ── */
+.pnl{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:13px}
+.pt{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);
+  font-family:var(--mono);margin-bottom:11px;display:flex;align-items:center;gap:5px}
+.pt .dot{width:5px;height:5px;border-radius:50%;background:currentColor;flex-shrink:0}
+
+/* ── STATS ── */
+.sr{display:grid;gap:6px}
+.c2{grid-template-columns:1fr 1fr}
+.c4{grid-template-columns:repeat(4,1fr)}
+.st{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+.sl{font-size:9px;color:var(--muted);font-family:var(--mono);letter-spacing:.05em;text-transform:uppercase}
+.sv{font-size:14px;font-weight:700;font-family:var(--mono);margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv.big{font-size:19px}
+.sv.sm{font-size:11px;line-height:1.4;white-space:normal}
+
+/* ── COLORS ── */
+.c-bull{color:var(--bull)}.c-bear{color:var(--bear)}.c-caution{color:var(--caution)}
+.c-blue{color:var(--blue)}.c-muted{color:var(--muted)}
+
+/* ── GAUGE ── */
+.g-track{height:7px;border-radius:5px;
+  background:linear-gradient(90deg,var(--bull) 0%,var(--dim) 45%,var(--dim) 55%,var(--bear) 100%);
+  position:relative;margin:7px 0 3px}
+.g-needle{position:absolute;top:50%;transform:translateY(-50%);width:13px;height:13px;
+  border-radius:50%;background:var(--ink);border:2px solid var(--bg);
+  box-shadow:0 0 5px rgba(255,255,255,.25);transition:left .5s ease}
+.g-lbl{display:flex;justify-content:space-between;font-size:9px;color:var(--dim);font-family:var(--mono)}
+
+/* ── PCR BAR ── */
+.pcr-track{height:5px;border-radius:4px;background:var(--surface);border:1px solid var(--border);overflow:hidden;margin:5px 0 3px}
+.pcr-fill{height:100%;border-radius:4px;transition:width .5s,background .3s}
+.pcr-lbl{display:flex;justify-content:space-between;font-size:9px;color:var(--dim);font-family:var(--mono)}
+
+/* ── ZONES ── */
+.zone{border-radius:8px;padding:8px 11px;display:flex;align-items:center;
+  justify-content:space-between;gap:8px;margin-bottom:6px;border:1px solid}
+.zone.pe{background:rgba(0,229,160,.07);border-color:rgba(0,229,160,.25)}
+.zone.ce{background:rgba(255,77,106,.07);border-color:rgba(255,77,106,.25)}
+.zone.mp{background:rgba(255,184,48,.06);border-color:rgba(255,184,48,.2)}
+.zn{font-size:9px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.09em}
+.zp{font-size:15px;font-weight:700;font-family:var(--mono)}
+.zs{font-size:10px;color:var(--muted)}
+
+/* ── ALERTS ── */
+.al{border-radius:8px;padding:8px 11px;font-size:11px;line-height:1.5;border:1px solid;margin-bottom:6px}
+.al.info{border-color:rgba(77,166,255,.3);background:rgba(77,166,255,.06);color:var(--blue)}
+.al.warn{border-color:rgba(255,184,48,.3);background:rgba(255,184,48,.06);color:var(--caution)}
+.al.danger{border-color:rgba(255,77,106,.3);background:rgba(255,77,106,.06);color:var(--bear)}
+.al.ok{border-color:rgba(0,229,160,.3);background:rgba(0,229,160,.06);color:var(--bull)}
+.al-t{font-weight:700;font-family:var(--mono);font-size:9px;letter-spacing:.07em;
+  text-transform:uppercase;margin-bottom:3px}
+
+/* ── CHECKLIST ── */
+.chk{display:flex;align-items:flex-start;gap:8px;padding:6px 9px;border-radius:7px;
+  margin-bottom:5px;border:1px solid var(--border);font-size:11px;line-height:1.4;background:var(--surface)}
+.cd{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:3px}
+.cd.pass{background:var(--bull)}.cd.fail{background:var(--bear)}
+.cd.warn{background:var(--caution)}.cd.none{background:var(--dim)}
+
+/* ── BATTLE ── */
+.battle{height:24px;border-radius:7px;overflow:hidden;display:flex;margin:7px 0 5px}
+.bce{background:rgba(255,77,106,.75);display:flex;align-items:center;padding:0 7px}
+.bpe{background:rgba(0,229,160,.75);display:flex;align-items:center;justify-content:flex-end;padding:0 7px}
+.blbl{font-family:var(--mono);font-size:9px;font-weight:700;color:#fff}
+
+/* ── WALL ROWS ── */
+.wrows{display:grid;gap:3px}
+.wrow{display:grid;grid-template-columns:56px 1fr 50px;gap:5px;align-items:center;
+  font-size:10px;font-family:var(--mono);padding:4px 7px;border-radius:6px;background:var(--surface)}
+.wf{height:3px;border-radius:2px}
+
+/* ── CANDIDATES ── */
+.cand{display:grid;grid-template-columns:56px 52px 1fr 44px;gap:6px;align-items:center;
+  padding:6px 8px;border-radius:7px;border:1px solid var(--border);margin-bottom:4px;background:var(--surface)}
+.cs{font-family:var(--mono);font-weight:700;font-size:13px}
+.cl{font-family:var(--mono);font-size:12px}
+.cbar{height:4px;border-radius:2px}
+.csc{font-family:var(--mono);font-size:10px;color:var(--muted);text-align:right}
+
+/* ── SYM ROWS ── */
+.symrows{display:grid;gap:3px;max-height:160px;overflow-y:auto}
+.symrow{display:grid;grid-template-columns:76px 42px 30px 1fr;gap:4px;align-items:center;
+  font-size:10px;font-family:var(--mono);padding:4px 7px;border-radius:5px;background:var(--surface)}
+
+/* ── OI DELTA ── */
+.drow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;
+  margin-bottom:4px;border:1px solid var(--border);font-size:11px;background:var(--surface)}
+
+/* ── LOADER ── */
+#loader{position:fixed;inset:0;background:rgba(11,14,19,.94);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;z-index:999;transition:opacity .3s}
+#loader.hidden{opacity:0;pointer-events:none}
+.lr{width:46px;height:46px;border-radius:50%;border:3px solid var(--border);
+  border-top-color:var(--bull);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lt{font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+/* ── RESPONSIVE ── */
+@media(max-width:1200px){.g3{grid-template-columns:1fr 1fr}}
+@media(max-width:820px){.g3,.g2{grid-template-columns:1fr}
+  .hero{grid-template-columns:1fr}.h-vitals{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="lr"></div>
+  <div class="lt" id="ltxt">Server se connect kar rahe hain…</div>
+</div>
+
+<!-- TOPBAR -->
+<nav class="topbar">
+  <span class="tb-brand">⬡ Cockpit</span>
+  <select id="symSel" class="tb-sel"><option value="">— symbol —</option></select>
+  <select id="expSel" class="tb-sel"><option value="">— expiry —</option></select>
+  <button id="btnR" class="tb-btn primary">⟳ Refresh</button>
+  <button id="btnFR" class="tb-btn ghost">⟳+PCR</button>
+  <button class="tb-btn ghost" onclick="location.href='/'">← Main</button>
+  <div class="tb-sep"></div>
+  <span id="lastUp" style="font-family:var(--mono);font-size:10px;color:var(--dim);white-space:nowrap">—</span>
+  <span class="tb-time" id="clk">—</span>
+</nav>
+<div id="statusBar">Initializing…</div>
+
+<!-- ERROR PANEL -->
+<div id="errPanel">
+  <div class="ep-title">⚠ Server se connect nahi ho pa raha</div>
+  <div class="ep-body">
+    Cockpit <code id="srvUrl">http://127.0.0.1:8987</code> pe try kar raha hai.<br>
+    Alag port hai to neeche change karo:
+    <div class="port-row">
+      <input id="portIn" type="number" value="8987" min="1000" max="65535">
+      <button onclick="changePort()">Retry</button>
+    </div>
+    <ul class="ep-steps">
+      <li><strong>Step 1:</strong> PowerShell mein <code>launch_dhan_dashboard.ps1</code> chal raha hai? Check karo.</li>
+      <li><strong>Step 2:</strong> Pehle Main Dashboard (<code>/</code>) pe jaao → <strong>Connect Live</strong> karo → phir cockpit khole.</li>
+      <li><strong>Step 3:</strong> <code>decision_cockpit.html</code> aur <code>dhan_mm_server.py</code> <strong>same folder</strong> mein hain?</li>
+      <li><strong>Step 4:</strong> Naya <code>dhan_mm_server.py</code> (jo Claude ne diya) use kar rahe ho? Old server mein <code>/decision</code> route nahi tha.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="shell" id="mainShell" style="display:none">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+      <div id="ring" class="ring wait">WAIT</div>
+      <div style="font-size:9px;color:var(--muted);font-family:var(--mono);text-align:center" id="ringFlow">—</div>
+    </div>
+    <div class="hero-mid">
+      <div class="h-sym" id="hSym">—</div>
+      <div class="h-setup" id="hSetup">Analyzing…</div>
+      <div class="h-hint" id="hHint">—</div>
+    </div>
+    <div class="h-vitals">
+      <div class="vit"><div class="vl">Spot</div><div class="vv" id="hSpot">—</div></div>
+      <div class="vit"><div class="vl">PCR</div><div class="vv" id="hPcr">—</div></div>
+      <div class="vit"><div class="vl">RVOL</div><div class="vv" id="hRvol">—</div></div>
+      <div class="vit"><div class="vl">ATR</div><div class="vv c-muted" id="hAtr">—</div></div>
+    </div>
+  </div>
+
+  <!-- ROW 1: Structure | Options | Pressure -->
+  <div class="g3">
+
+    <div class="pnl">
+      <div class="pt"><span class="dot"></span>Market Structure</div>
+      <div class="sr c2" style="margin-bottom:8px">
+        <div class="st"><div class="sl">State</div><div class="sv" id="sState">—</div></div>
+        <div class="st"><div class="sl">Bias</div><div class="sv" id="sBias">—</div></div>
+        <div class="st"><div class="sl">Flow</div><div class="sv sm" id="sFlow">—</div></div>
+        <div class="st"><div class="sl">VWAP</div><div class="sv" id="sVwap">—</div></div>
+      </div>
+      <div class="zone pe"><div><div class="zn c-bull">PE Support</div><div class="zp c-bull" id="zPe">—</div></div><div class="zs">buy wall</div></div>
+      <div class="zone ce"><div><div class="zn c-bear">CE Resistance</div><div class="zp c-bear" id="zCe">—</div></div><div class="zs">sell wall</div></div>
+      <div class="zone mp" style="margin-bottom:0"><div><div class="zn c-caution">Max Pain</div><div class="zp c-caution" id="zMp">—</div></div><div class="zs" id="zMpS">—</div></div>
+    </div>
+
+    <div class="pnl">
+      <div class="pt"><span class="dot"></span>Options Intelligence</div>
+      <div class="sr c2" style="margin-bottom:8px">
+        <div class="st"><div class="sl">IV</div><div class="sv" id="oIv">—</div></div>
+        <div class="st"><div class="sl">IV Bias</div><div class="sv sm" id="oIvB">—</div></div>
+        <div class="st"><div class="sl">Trap Risk</div><div class="sv" id="oTrap">—</div></div>
+        <div class="st"><div class="sl">Deep Fill Zone</div><div class="sv sm" id="oDf">—</div></div>
+        <div class="st"><div class="sl">GEX Regime</div><div class="sv sm" id="oGex">—</div></div>
+        <div class="st"><div class="sl">GEX Pin</div><div class="sv" id="oPin">—</div></div>
+      </div>
+      <div class="al warn" id="trapAl" style="display:none"><div class="al-t">⚡ Trap Alert</div><div id="trapTxt">—</div></div>
+      <div class="al info" id="dfAl" style="display:none"><div class="al-t">🧲 Deep Fill</div><div id="dfTxt">—</div></div>
+    </div>
+
+    <div class="pnl">
+      <div class="pt"><span class="dot"></span>Pressure Pulse</div>
+      <div class="sr c2" style="margin-bottom:8px">
+        <div class="st"><div class="sl">Score</div><div class="sv big" id="pSc">—</div></div>
+        <div class="st"><div class="sl">Trap Score</div><div class="sv" id="pTr">—</div></div>
+      </div>
+      <div class="g-track"><div class="g-needle" id="gN" style="left:calc(50% - 6px)"></div></div>
+      <div class="g-lbl"><span>BULL</span><span>50</span><span>BEAR</span></div>
+      <div class="st" style="margin:8px 0 6px"><div class="sl">Breadth</div><div class="sv sm" id="pBr">—</div></div>
+      <div class="st"><div class="sl">Pulse Read</div><div class="sv sm" id="pLb">—</div></div>
+      <div style="margin-top:8px;font-size:10px;color:var(--muted);line-height:1.5" id="pHi">—</div>
+    </div>
+
+  </div>
+
+  <!-- ROW 2: Checklist | CE vs PE | Combined PCR -->
+  <div class="g3">
+
+    <div class="pnl">
+      <div class="pt"><span class="dot"></span>Execution Readiness</div>
+      <div id="chklist"><div class="chk"><div class="cd none"></div><span style="color:var(--muted)">Loading…</span></div></div>
+      <div class="pt" style="margin-top:11px;margin-bottom:6px"><span class="dot"></span>Stop Loss Guide</div>
+      <div class="al info" style="margin-bottom:0">
+        <div id="slTxt" style="font-family:var(--mono);font-size:11px">—</div>
+      </div>
+    </div>
+
+    <div class="pnl">
+      <div class="pt"><span class="dot"></span>CE vs PE OI Battle</div>
+      <div class="sr c2" style="margin-bottom:6px">
+        <div class="st"><div class="sl" style="color:var(--bear)">Best CE</div><div class="sv c-bear" id="bCe">—</div></div>
+        <div class="st"><div class="sl" style="color:var(--bull)">Best PE</div><div class="sv c-bull" id="bPe">—</div></div>
+      </div>
+      <div class="pt" style="margin-bottom:2px"><span class="dot"></span>OI Dominance</div>
+      <div class="battle">
+        <div class="bce" id="bCeBar" style="flex:50"><span class="blbl" id="bCeL">CE</span></div>
+        <div class="bpe" id="bPeBar" style="flex:50"><span class="blbl" id="bPeL">PE</span></div>
+      </div>
+      <div class="pt" style="margin-bottom:5px"><span class="dot" style="background:var(--bear)"></span>CE Walls</div>
+      <div class="wrows" id="ceWalls"></div>
+      <div class="pt" style="margin-top:9px;margin-bottom:5px"><span class="dot" style="background:var(--bull)"></span>PE Walls</div>
+      <div class="wrows" id="peWalls"></div>
+    </div>
+
+    <div class="pnl">
+      <div class="pt"><span class="dot"></span>Combined Market PCR</div>
+      <div class="sr c2" style="margin-bottom:8px">
+        <div class="st">
+          <div class="sl">Combined PCR</div>
+          <div class="sv big" id="mCp">—</div>
+          <div style="font-size:9px;color:var(--muted);font-family:var(--mono);margin-top:2px" id="mCs">All F&O</div>
+        </div>
+        <div class="st">
+          <div class="sl">Index PCR</div>
+          <div class="sv big" id="mIp">—</div>
+          <div style="font-size:9px;color:var(--muted);font-family:var(--mono);margin-top:2px" id="mIs">N+BN+Sensex</div>
+        </div>
+      </div>
+      <div class="pcr-track"><div id="mPcrBar" class="pcr-fill" style="width:50%;background:var(--muted)"></div></div>
+      <div class="pcr-lbl"><span>BEAR 0.5</span><span>NEUTRAL 1.0</span><span>BULL 1.5</span></div>
+      <div class="pt" style="margin-top:10px;margin-bottom:5px"><span class="dot"></span>Symbol Breakdown</div>
+      <div class="symrows" id="symRows">
+        <div style="color:var(--muted);font-size:10px;padding:5px;font-family:var(--mono)">⟳+PCR dabao ya auto-load ka wait karo</div>
+      </div>
+      <div style="margin-top:6px;font-size:9px;color:var(--dim);font-family:var(--mono)" id="mAt">—</div>
+    </div>
+
+  </div>
+
+  <!-- ROW 3: Candidates -->
+  <div class="g2">
+    <div class="pnl">
+      <div class="pt"><span class="dot" style="background:var(--bear)"></span>Best CE Candidates (Ranked)</div>
+      <div id="ceCands"><div style="color:var(--muted);font-size:11px;font-family:var(--mono)">—</div></div>
+    </div>
+    <div class="pnl">
+      <div class="pt"><span class="dot" style="background:var(--bull)"></span>Best PE Candidates (Ranked)</div>
+      <div id="peCands"><div style="color:var(--muted);font-size:11px;font-family:var(--mono)">—</div></div>
+    </div>
+  </div>
+
+  <!-- ROW 4: OI Delta | Backfills | Voids -->
+  <div class="g3">
+    <div class="pnl">
+      <div class="pt"><span class="dot"></span>OI Change Tracker</div>
+      <div id="oiRows"><div style="color:var(--muted);font-size:11px;font-family:var(--mono)">—</div></div>
+      <div style="margin-top:7px;font-size:11px;color:var(--muted);line-height:1.5" id="oiHi">—</div>
+    </div>
+    <div class="pnl">
+      <div class="pt"><span class="dot"></span>Backfill Scanner</div>
+      <div class="sr c2" style="margin-bottom:8px">
+        <div class="st"><div class="sl">Total</div><div class="sv" id="bfTot">—</div></div>
+        <div class="st"><div class="sl">Strong</div><div class="sv" id="bfStr">—</div></div>
+        <div class="st"><div class="sl">CE Fills</div><div class="sv c-bear" id="bfCe">—</div></div>
+        <div class="st"><div class="sl">PE Fills</div><div class="sv c-bull" id="bfPe">—</div></div>
+      </div>
+      <div class="al info" style="margin-bottom:6px">
+        <div class="al-t">Bias</div><div id="bfBi" style="font-size:11px">—</div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);line-height:1.5" id="bfHi">—</div>
+    </div>
+    <div class="pnl">
+      <div class="pt"><span class="dot"></span>Liquidity Voids</div>
+      <div id="voidRows"><div style="color:var(--muted);font-size:11px;font-family:var(--mono)">—</div></div>
+      <div style="margin-top:7px;font-size:11px;color:var(--muted);line-height:1.5" id="voidHi">—</div>
+    </div>
+  </div>
+
+</div><!-- /shell -->
+
+<script>
+// ─── Config ────────────────────────────────────────────────────────────────
+let PORT = (() => {
+  // Auto-detect: agar page server se load hua hai to same port use karo
+  const p = parseInt(location.port);
+  return (p && p !== 80 && p !== 443) ? p : 8987;
+})();
+let API = `http://127.0.0.1:${PORT}`;
+let autoTimer = null;
+let pcrDone = false;
+let retries = 0;
+
+// ─── Clock ─────────────────────────────────────────────────────────────────
+setInterval(() => {
+  document.getElementById("clk").textContent =
+    new Date().toLocaleTimeString("en-IN",{hour12:false,timeZone:"Asia/Kolkata"})+" IST";
+}, 1000);
+
+// ─── Helpers ───────────────────────────────────────────────────────────────
+function setStatus(msg, err=false) {
+  const el = document.getElementById("statusBar");
+  el.textContent = msg;
+  el.className = err ? "err" : msg.includes("✓") ? "ok" : "";
+}
+function changePort() {
+  PORT = parseInt(document.getElementById("portIn").value)||8987;
+  API  = `http://127.0.0.1:${PORT}`;
+  retries = 0;
+  document.getElementById("errPanel").style.display = "none";
+  bootstrap();
+}
+function bc(bias) {
+  const b=(bias||"").toLowerCase();
+  return b.includes("bull")?"var(--bull)":b.includes("bear")?"var(--bear)":"var(--caution)";
+}
+function sc(s) {
+  const u=(s||"").toUpperCase();
+  if(u.includes("STRONGLY BULL")) return "var(--bull)";
+  if(u.includes("BULL"))          return "var(--bull2)";
+  if(u.includes("NEUTRAL"))       return "var(--caution)";
+  if(u.includes("STRONGLY BEAR")) return "var(--bear)";
+  if(u.includes("BEAR"))          return "var(--bear2)";
+  return "var(--muted)";
+}
+function fmtOi(v) {
+  const n=Number(v||0);
+  if(n>=1e7) return (n/1e7).toFixed(1)+"Cr";
+  if(n>=1e5) return (n/1e5).toFixed(1)+"L";
+  return n.toLocaleString("en-IN");
+}
+
+// ─── API ───────────────────────────────────────────────────────────────────
+async function api(path, opts={}) {
+  const ctrl = new AbortController();
+  const tid  = setTimeout(()=>ctrl.abort(), 15000);
+  try {
+    const res = await fetch(API+path, {
+      headers:{"Content-Type":"application/json"},
+      signal: ctrl.signal, ...opts
+    });
+    clearTimeout(tid);
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error||`HTTP ${res.status}`);
+    return data;
+  } catch(e) {
+    clearTimeout(tid);
+    if(e.name==="AbortError") throw new Error(`Timeout (15s): ${path}`);
+    throw e;
+  }
+}
+
+// ─── Signal ring ───────────────────────────────────────────────────────────
+function setRing(state, bias, flow) {
+  const el = document.getElementById("ring");
+  const b  = (bias||"").toLowerCase();
+  const s  = (state||"").toUpperCase();
+  let cls  = "neutral";
+  if(b.includes("bull")||s.includes("BULL")) cls="bull";
+  else if(b.includes("bear")||s.includes("BEAR")) cls="bear";
+  else if(s==="WAIT") cls="wait";
+  el.className = `ring ${cls}`;
+  el.textContent = state||"WAIT";
+  document.getElementById("ringFlow").textContent = flow||"—";
+}
+
+// ─── Render structure ──────────────────────────────────────────────────────
+function renderStructure(s) {
+  if(!s) return;
+  setRing(s.state, s.bias, s.flow);
+  document.getElementById("hAtr").textContent  = s.atr ??"—";
+  document.getElementById("hRvol").textContent = s.rvol??"—";
+  const sv=document.getElementById("sState"); sv.textContent=s.state||"—"; sv.style.color=bc(s.bias);
+  const bv=document.getElementById("sBias");  bv.textContent=s.bias||"—";  bv.style.color=bc(s.bias);
+  document.getElementById("sFlow").textContent = s.flow??"—";
+  document.getElementById("sVwap").textContent = s.vwap??"—";
+}
+
+// ─── Render options ────────────────────────────────────────────────────────
+function renderOptions(o) {
+  if(!o) return;
+  document.getElementById("hSpot").textContent = o.spot??"—";
+  const pcr = Number(o.putCallOiRatio||0);
+  const pe  = document.getElementById("hPcr");
+  pe.textContent = pcr||"—";
+  pe.style.color = pcr>=1.1?"var(--bull)":pcr<0.9?"var(--bear)":"var(--caution)";
+
+  document.getElementById("oIv").textContent   = o.combinedIv?.value??"—";
+  document.getElementById("oIvB").textContent  = o.combinedIv?.bias??"—";
+  const te=document.getElementById("oTrap");
+  te.textContent = o.trapSignal?`${o.trapSignal.state} (${o.trapSignal.score})`:"—";
+  te.style.color = (o.trapSignal?.score||0)>50?"var(--bear)":"var(--bull)";
+  document.getElementById("oDf").textContent   = o.deepSupportZone?.zoneBottom?`${o.deepSupportZone.zoneBottom}–${o.deepSupportZone.zoneTop}`:"—";
+  const ge=document.getElementById("oGex");
+  if(o.gex?.found){ ge.textContent=o.gex.regimeLabel||"—"; ge.style.color=o.gex.regime==="long_gamma"?"var(--bull)":"var(--bear)"; }
+  document.getElementById("oPin").textContent  = o.gex?.topPinStrike??"—";
+
+  document.getElementById("zPe").textContent   = o.supportStrike??"—";
+  document.getElementById("zCe").textContent   = o.resistanceStrike??"—";
+
+  // alerts
+  const ta=document.getElementById("trapAl");
+  if(o.trapSignal?.hint&&(o.trapSignal?.score||0)>35){
+    ta.style.display="block"; document.getElementById("trapTxt").textContent=o.trapSignal.hint;
+  } else ta.style.display="none";
+  const da=document.getElementById("dfAl");
+  if(o.deepSupportZone?.hint){
+    da.style.display="block"; document.getElementById("dfTxt").textContent=o.deepSupportZone.hint;
+  } else da.style.display="none";
+
+  // hero
+  document.getElementById("hSetup").textContent = o.suggestedSetup||"—";
+  document.getElementById("hHint").textContent  = `Support: ${o.supportStrike??"-"} | Resistance: ${o.resistanceStrike??"-"} | Liquidity: ${o.liquidityState??"-"}`;
+
+  // SL
+  const stop=o.spotStop;
+  document.getElementById("slTxt").textContent = stop?.mode
+    ?`${stop.mode} | Premium stop: ${stop.premiumEmergencyStopPct}%${stop.spotInvalidation?" | Spot inv: "+stop.spotInvalidation:""}`
+    :"—";
+
+  // candidates
+  renderCands("ceCands",o.bestCe||[],"ce");
+  renderCands("peCands",o.bestPe||[],"pe");
+  document.getElementById("bCe").textContent=o.bestCe?.[0]?.strike??"—";
+  document.getElementById("bPe").textContent=o.bestPe?.[0]?.strike??"—";
+
+  // walls
+  renderWalls("ceWalls",o.ceWalls||[],"ce");
+  renderWalls("peWalls",o.peWalls||[],"pe");
+
+  // battle
+  const tce=(o.ceWalls||[]).reduce((a,r)=>a+(r.ce?.oi||0),0);
+  const tpe=(o.peWalls||[]).reduce((a,r)=>a+(r.pe?.oi||0),0);
+  const tot=tce+tpe||1, cp=Math.round(tce/tot*100);
+  document.getElementById("bCeBar").style.flex=String(cp);
+  document.getElementById("bPeBar").style.flex=String(100-cp);
+  document.getElementById("bCeL").textContent=`CE ${cp}%`;
+  document.getElementById("bPeL").textContent=`${100-cp}% PE`;
+
+  buildChecklist(o,pcr);
+}
+
+function renderCands(id,rows,side){
+  const el=document.getElementById(id);
+  if(!rows.length){el.innerHTML=`<div style="color:var(--muted);font-size:11px;font-family:var(--mono)">No data.</div>`;return;}
+  const maxSc=Math.max(...rows.map(r=>side==="ce"?r.ceScore:r.peScore),1);
+  const col=side==="ce"?"var(--bear)":"var(--bull)";
+  el.innerHTML=rows.slice(0,5).map(r=>{
+    const leg=r[side]; const sc2=side==="ce"?r.ceScore:r.peScore;
+    const bw=Math.round((sc2/maxSc)*100);
+    return `<div class="cand"><span class="cs" style="color:${col}">${r.strike}</span>
+      <span class="cl">${leg.ltp}</span>
+      <div><div class="cbar" style="width:${bw}%;background:${col}"></div></div>
+      <span class="csc">${sc2}</span></div>`;
+  }).join("");
+}
+
+function renderWalls(id,rows,side){
+  const el=document.getElementById(id);
+  if(!rows.length){el.innerHTML=`<div class="wrow" style="color:var(--muted)">—</div>`;return;}
+  const max=Math.max(...rows.map(r=>r[side]?.oi||0),1);
+  const col=side==="ce"?"var(--bear)":"var(--bull)";
+  el.innerHTML=rows.slice(0,4).map(r=>{
+    const leg=r[side]; const bw=Math.round((leg.oi/max)*65);
+    return `<div class="wrow"><span style="color:${col};font-weight:700">${r.strike}</span>
+      <div><div class="wf" style="width:${bw}px;background:${col}"></div></div>
+      <span style="color:var(--muted)">${fmtOi(leg.oi)}</span></div>`;
+  }).join("");
+}
+
+function buildChecklist(o,pcr){
+  const items=[
+    {label:"Liquidity sufficient",pass:o.liquidityState==="READY"||o.liquidityState==="ENOUGH",info:o.liquidityState??"-"},
+    {label:"PCR range 0.7–1.3",pass:pcr>=0.7&&pcr<=1.3,info:`PCR = ${pcr}`},
+    {label:"Trap risk low (<50)",pass:(o.trapSignal?.score||0)<50,info:`Trap = ${o.trapSignal?.score??"-"}`},
+    {label:"CE/PE candidates present",pass:!!(o.bestCe?.length&&o.bestPe?.length),info:"Candidates loaded"},
+    {label:"Stop loss defined",pass:!!(o.spotStop?.mode),info:o.spotStop?.mode||"No SL"},
+    {label:"IV spread neutral (<3)",pass:Math.abs(Number(o.combinedIv?.spread??99))<3,info:`IV spread = ${o.combinedIv?.spread??"-"}`},
+  ];
+  document.getElementById("chklist").innerHTML=items.map(c=>`
+    <div class="chk"><div class="cd ${c.pass?"pass":"fail"}"></div>
+    <div><div style="font-weight:600">${c.label}</div>
+    <div style="font-size:10px;color:var(--muted);font-family:var(--mono)">${c.info}</div>
+    </div></div>`).join("");
+}
+
+// ─── Pressure ──────────────────────────────────────────────────────────────
+function renderPressure(p) {
+  if(!p) return;
+  const n=Number(p.score||50);
+  const el=document.getElementById("pSc");
+  el.textContent=n; el.style.color=n<=40?"var(--bull)":n>=60?"var(--bear)":"var(--caution)";
+  document.getElementById("pTr").textContent=p.trapScore??"—";
+  document.getElementById("pBr").textContent=p.breadth??"—";
+  document.getElementById("pLb").textContent=p.label??"—";
+  document.getElementById("pHi").textContent=p.trapHint??"—";
+  document.getElementById("gN").style.left=`calc(${Math.max(0,Math.min(100,n))}% - 6px)`;
+}
+
+// ─── Max pain ──────────────────────────────────────────────────────────────
+function renderMaxPain(mp){
+  document.getElementById("zMp").textContent=mp?.found?(mp.maxPainStrike??"-"):"—";
+  document.getElementById("zMpS").textContent=mp?.found&&mp.distFromSpot!=null?`${mp.distFromSpot>0?"+":""}${mp.distFromSpot} pts`:"—";
+}
+
+// ─── OI delta ──────────────────────────────────────────────────────────────
+function renderOiDelta(d){
+  document.getElementById("oiHi").textContent=d?.hint??"—";
+  const el=document.getElementById("oiRows");
+  if(!d?.found||!d.changes?.length){
+    el.innerHTML=`<div style="color:var(--muted);font-size:11px;font-family:var(--mono)">First scan — agle refresh pe aayega.</div>`;return;
+  }
+  el.innerHTML=d.changes.slice(0,6).map(c=>{
+    const col=c.action==="UNWIND"?"var(--bear)":"var(--bull)";
+    const cls=c.action==="UNWIND"?"fail":"pass";
+    return `<div class="drow"><div class="cd ${cls}"></div>
+      <span style="font-family:var(--mono);font-weight:700;font-size:11px;color:${col}">${c.strike} ${c.side}</span>
+      <span style="font-family:var(--mono);font-size:10px;color:var(--muted)">${c.action} ${c.delta>0?"+":""}${Number(c.delta).toLocaleString()}</span>
+    </div>`;
+  }).join("");
+}
+
+// ─── Backfills ─────────────────────────────────────────────────────────────
+function renderBackfills(s){
+  document.getElementById("bfTot").textContent=s?.totalFound??"—";
+  document.getElementById("bfStr").textContent=s?.strongCount??"—";
+  document.getElementById("bfCe").textContent=s?.ceCount??"—";
+  document.getElementById("bfPe").textContent=s?.peCount??"—";
+  document.getElementById("bfBi").textContent=s?.bias??"—";
+  document.getElementById("bfHi").textContent=s?.hint??"—";
+}
+
+// ─── Voids ─────────────────────────────────────────────────────────────────
+function renderVoids(v){
+  document.getElementById("voidHi").textContent=v?.hint??"—";
+  const el=document.getElementById("voidRows");
+  if(!v?.found||!v.allVoids?.length){
+    el.innerHTML=`<div style="color:var(--muted);font-size:11px;font-family:var(--mono)">No voids detected.</div>`;return;
+  }
+  el.innerHTML=v.allVoids.slice(0,4).map(vd=>{
+    const cls=vd.severity==="critical"?"danger":"warn";
+    return `<div class="al ${cls}" style="padding:8px 11px;margin-bottom:5px">
+      <div style="font-family:var(--mono);font-size:10px;font-weight:700">${vd.side}: ${vd.from}–${vd.to}</div>
+      <div style="font-size:11px">${vd.gapPts} pts | ${vd.gapAtr}x ATR | ${vd.severity}</div></div>`;
+  }).join("");
+}
+
+// ─── Combined PCR ──────────────────────────────────────────────────────────
+function renderCombinedPcr(data){
+  if(!data) return;
+  const cp=Number(data.combinedPcr||0), np=Number(data.normalPcr||0);
+  const cpEl=document.getElementById("mCp"); cpEl.textContent=cp?cp.toFixed(2):"—"; cpEl.style.color=sc(data.marketSentiment);
+  const npEl=document.getElementById("mIp"); npEl.textContent=np?np.toFixed(2):"—"; npEl.style.color=sc(data.indexSentiment);
+  document.getElementById("mCs").textContent=data.marketSentiment??"All F&O";
+  document.getElementById("mIs").textContent=data.indexSentiment??"N+BN+Sensex";
+  const pct=cp?Math.round(((Math.min(Math.max(cp,.5),1.5)-.5)/1)*100):50;
+  const bar=document.getElementById("mPcrBar");
+  bar.style.width=pct+"%"; bar.style.background=cp>=1?"var(--bull)":"var(--bear)";
+  const rows=(data.perSymbol||[]).slice(0,10);
+  document.getElementById("symRows").innerHTML=rows.length
+    ?rows.map(r=>{
+        const p2=Number(r.pcr||0),co=sc(r.sentiment);
+        return `<div class="symrow"><span style="font-weight:700">${r.symbol}</span>
+          <span style="color:${co};font-weight:700">${p2.toFixed(2)}</span>
+          <span style="color:${r.isIndex?"var(--blue)":"var(--muted)"};">${r.isIndex?"IDX":"STK"}</span>
+          <span style="color:${co};font-size:9px">${r.sentiment}</span></div>`;
+      }).join("")
+    :`<div style="color:var(--muted);font-size:10px;padding:5px">No data.</div>`;
+  document.getElementById("mAt").textContent=data.asOf?`Updated: ${data.asOf.replace("T"," ").slice(0,19)}`:"";
+}
+
+// ─── Pressure fallback ─────────────────────────────────────────────────────
+function derivePressure(rows){
+  const v=(rows||[]).filter(r=>r.changePct!=null&&r.changePct!=="-");
+  if(!v.length) return{score:50,breadth:"—",label:"—",trapScore:32,trapHint:"—"};
+  const idx=new Set(["NIFTY","BANKNIFTY","SENSEX"]);
+  let wm=0,tw=0,bears=0,bulls=0;
+  v.forEach(r=>{const m=Math.max(Math.min(Number(r.changePct||0),3),-3),w=idx.has(r.symbol)?2.5:1;
+    wm+=m*w;tw+=w;if(m<-.2)bears++;else if(m>.2)bulls++;});
+  const nm=tw?wm/tw:0,bb=v.length?(bears-bulls)/v.length:0;
+  const score=Math.max(0,Math.min(100,+(50+(-nm*11)+(bb*20)).toFixed(1)));
+  return{score,breadth:`${bears} bear / ${bulls} bull / ${v.length} live`,
+    label:score>=65?"Bearish dominant":score>=56?"Bearish building":score<=35?"Bullish dominant":score<=44?"Bullish building":"Balanced",
+    trapScore:score>=68||score<=32?62:32,trapHint:"Derived from universe locally."};
+}
+
+// ─── Main fetch ────────────────────────────────────────────────────────────
+async function fetchAll(silent=false){
+  try{
+    if(!silent) setStatus("Fetching data…");
+    const sym=document.getElementById("symSel").value;
+    const exp=document.getElementById("expSel").value;
+    if(!sym){setStatus("Symbol select karo pehle.",true);return;}
+    const [univ,analyze]=await Promise.all([
+      api("/api/universe/scan",{method:"POST",body:"{}"}),
+      api("/api/symbol/analyze",{method:"POST",body:JSON.stringify({symbol:sym,expiry:exp,withBars:false})})
+    ]);
+    renderPressure(univ.pressure||derivePressure(univ.rows||[]));
+    if(analyze){
+      populateExpiries(analyze.expiries||[],analyze.selectedExpiry);
+      document.getElementById("hSym").textContent=`${sym} / ${analyze.selectedExpiry||exp}`;
+      renderStructure(analyze.structure);
+      renderOptions(analyze.options);
+      renderBackfills(analyze.options?.backfillSummary||{});
+      renderMaxPain(analyze.options?.maxPain||null);
+      renderOiDelta(analyze.options?.oiDelta||null);
+      renderVoids(analyze.options?.liquidityVoids||null);
+    }
+    document.getElementById("lastUp").textContent=
+      "Last: "+new Date().toLocaleTimeString("en-IN",{hour12:false,timeZone:"Asia/Kolkata"});
+    if(!silent) setStatus("Data updated ✓");
+    if(!pcrDone) fetchPcrSilent();
+  }catch(err){
+    setStatus("Error: "+err.message,true);
+  }
+}
+
+async function fetchPcrSilent(){
+  try{
+    const data=await api("/api/combined-pcr",{method:"POST",body:"{}"});
+    renderCombinedPcr(data); pcrDone=true;
+  }catch(_){}
+}
+
+// ─── Populate ──────────────────────────────────────────────────────────────
+function populateSymbols(universe){
+  const sel = document.getElementById("symSel");
+  const prev = sel.value;
+  // Server returns flat string array: ["NIFTY","BANKNIFTY",...]
+  // Handle both string arrays and object arrays defensively
+  const syms = (universe||[]).map(s => {
+    if(typeof s === "string") return s;
+    if(typeof s === "object" && s !== null) return s.symbol || s.name || "";
+    return "";
+  }).filter(Boolean);
+
+  if(!syms.length){
+    setStatus("Bootstrap se symbols nahi mile — server connect hai? (/api/bootstrap check karo)", true);
+    return;
+  }
+  sel.innerHTML = syms.map(s =>
+    `<option value="${s}"${s===prev?" selected":""}>${s}</option>`
+  ).join("");
+  if(!sel.value) sel.value = syms[0];
+  setStatus(`${syms.length} symbols loaded — ${sel.value} selected.`, false);
+}
+function populateExpiries(expiries,selected){
+  const sel=document.getElementById("expSel");
+  if(!expiries.length) return;
+  sel.innerHTML=expiries.map(e=>`<option value="${e}"${e===selected?" selected":""}>${e}</option>`).join("");
+  if(selected) sel.value=selected;
+}
+
+// ─── Bootstrap ────────────────────────────────────────────────────────────
+async function bootstrap(){
+  document.getElementById("errPanel").style.display="none";
+  document.getElementById("mainShell").style.display="none";
+  const ld=document.getElementById("loader");
+  ld.classList.remove("hidden"); ld.style.display="flex";
+  document.getElementById("ltxt").textContent=`Connecting to ${API}…`;
+  document.getElementById("srvUrl").textContent=API;
+  try{
+    setStatus(`Connecting to ${API}…`);
+    const data=await api("/api/bootstrap");
+    // Debug: console mein dekhein kya aa raha hai
+    console.log("[Cockpit] bootstrap response:", data);
+    console.log("[Cockpit] universe type:", typeof data.universe, "| value:", data.universe);
+    populateSymbols(data.universe||[]);
+    ld.classList.add("hidden");
+    setTimeout(()=>ld.style.display="none",400);
+    document.getElementById("mainShell").style.display="grid";
+    await fetchAll();
+    if(autoTimer) clearInterval(autoTimer);
+    autoTimer=setInterval(()=>fetchAll(true),45000);
+  }catch(err){
+    ld.classList.add("hidden");
+    setTimeout(()=>ld.style.display="none",400);
+    setStatus("Server se connect nahi hua: "+err.message,true);
+    document.getElementById("errPanel").style.display="block";
+    retries++;
+    if(retries<3){
+      setStatus(`Retry ${retries}/3 — 6 sec mein dobara try karega…`,true);
+      setTimeout(bootstrap,6000);
+    }
+  }
+}
+
+// ─── Events ───────────────────────────────────────────────────────────────
+document.getElementById("btnR").addEventListener("click",()=>fetchAll());
+document.getElementById("btnFR").addEventListener("click",async()=>{
+  await fetchAll(); await fetchPcrSilent(); pcrDone=true;
+  setStatus("Full refresh with PCR done ✓");
+});
+document.getElementById("symSel").addEventListener("change",()=>{
+  document.getElementById("expSel").innerHTML="<option>Loading…</option>";
+  fetchAll();
+});
+document.getElementById("expSel").addEventListener("change",()=>fetchAll());
+
+bootstrap();
+</script>
+</body>
+</html>

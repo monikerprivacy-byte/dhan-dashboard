@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dhan MM Options Dashboard</title>
+  <link rel="stylesheet" href="dhan_mm_dashboard.css?v=2">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Market Mechanics x Dhan</p>
+        <h1>Options Intelligence Panel</h1>
+        <p class="subtle">
+          Memory-only local dashboard for liquid indices and stocks. Credentials stay in server memory only, and nothing is written to disk.
+        </p>
+      </div>
+      <div class="hero-badges">
+        <span class="badge warm">Client ID saved</span>
+        <span class="badge">Universe scan</span>
+        <span class="badge">Chain detail</span>
+      </div>
+    </header>
+
+    <section class="grid shell-grid">
+      <article class="panel connect-panel">
+        <div class="panel-head">
+          <h2>Dhan Connect</h2>
+          <span id="connectState" class="tag">Disconnected</span>
+        </div>
+        <p class="subtle compact">
+          For live calls, enter <strong>Client ID</strong> and <strong>Access Token</strong>.
+          Credentials are saved locally in your browser.
+        </p>
+        <form id="connectForm" class="stack">
+          <label class="field">
+            <span>Client ID</span>
+            <input id="clientIdInput" name="clientId" type="text" placeholder="1000000001" autocomplete="off">
+          </label>
+          <label class="field">
+            <span>Access Token</span>
+            <textarea id="accessTokenInput" name="accessToken" rows="3" placeholder="Paste current Dhan access token" autocomplete="off"></textarea>
+          </label>
+          <div class="button-row">
+            <button class="primary" type="submit">Connect Live</button>
+            <button id="refreshUniverseButton" class="ghost" type="button">Refresh Universe</button>
+          </div>
+        </form>
+        <div class="stack top-gap">
+          <label class="field">
+            <span>Fallback Instrument CSV Path</span>
+            <input id="masterPathInput" type="text" placeholder="C:\\path\\api-scrip-master-detailed.csv">
+          </label>
+          <button id="loadMasterButton" class="ghost" type="button">Load Local Master CSV</button>
+        </div>
+        <div id="profileBox" class="info-box empty">No live session yet.</div>
+        <div id="masterStatusBox" class="info-box empty">Instrument master not loaded yet.</div>
+      </article>
+
+      <article class="panel universe-panel">
+        <div class="panel-head">
+          <h2>Liquid Universe</h2>
+          <span id="universeFeedTag" class="tag">Indices + Top Stocks</span>
+        </div>
+        <div class="toolbar">
+          <label class="field compact grow">
+            <span>Focus Symbol</span>
+            <select id="symbolSelect"></select>
+          </label>
+          <label class="field compact grow">
+            <span>Expiry</span>
+            <select id="expirySelect" disabled>
+              <option value="">Auto after analysis</option>
+            </select>
+          </label>
+          <label class="field compact auto-field">
+            <span>Auto Refresh</span>
+            <select id="autoRefreshSelect">
+              <option value="0" selected>Off</option>
+              <option value="30">30 sec</option>
+              <option value="60">60 sec</option>
+              <option value="120">120 sec</option>
+            </select>
+          </label>
+          <button id="analyzeButton" class="primary" type="button">Analyze Symbol</button>
+          <a href="/decision" target="_blank">
+            <button class="ghost" type="button" style="display:flex;align-items:center;gap:6px">
+              ⬡ Decision Cockpit
+            </button>
+          </a>
+        </div>
+        <div id="universeMeta" class="subtle compact">Connect first, then run the universe scan.</div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Symbol</th>
+                <th>Name</th>
+                <th>LTP</th>
+                <th>Prev Close</th>
+                <th>Change %</th>
+                <th>Status</th>
+                <th>Hint</th>
+              </tr>
+            </thead>
+            <tbody id="universeRows">
+              <tr><td colspan="8">No universe data yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <section class="grid analytics-grid">
+      <article class="panel">
+        <div class="panel-head">
+          <h2>Structure Engine</h2>
+          <span id="analyzeMeta" class="tag">Awaiting symbol</span>
+        </div>
+        <div class="metric-grid">
+          <div class="metric-card"><span class="label">State</span><strong id="stateValue">-</strong></div>
+          <div class="metric-card"><span class="label">Bias</span><strong id="biasValue">-</strong></div>
+          <div class="metric-card"><span class="label">Flow</span><strong id="flowValue">-</strong></div>
+          <div class="metric-card"><span class="label">ATR</span><strong id="atrValue">-</strong></div>
+          <div class="metric-card"><span class="label">VWAP</span><strong id="vwapValue">-</strong></div>
+          <div class="metric-card"><span class="label">RVOL</span><strong id="rvolValue">-</strong></div>
+          <div class="metric-card"><span class="label">Support</span><strong id="supportValue">-</strong></div>
+          <div class="metric-card"><span class="label">Resistance</span><strong id="resistanceValue">-</strong></div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2>Pressure Pulse</h2>
+          <span class="tag">Index + Leaders</span>
+        </div>
+        <div class="metric-grid">
+          <div class="metric-card"><span class="label">Pressure Score</span><strong id="pressureScoreValue">-</strong></div>
+          <div class="metric-card"><span class="label">Pressure Shift</span><strong id="pressureShiftValue">-</strong></div>
+          <div class="metric-card"><span class="label">Trap Score</span><strong id="pressureTrapScoreValue">-</strong></div>
+          <div class="metric-card"><span class="label">Trap State</span><strong id="pressureTrapStateValue">-</strong></div>
+          <div class="metric-card wide"><span class="label">Breadth</span><strong id="pressureBreadthValue">-</strong></div>
+          <div class="metric-card wide"><span class="label">Pulse Read</span><strong id="pressureLabelValue">-</strong></div>
+          <div class="metric-card wide"><span class="label">Trap Hint</span><strong id="pressureTrapHintValue">-</strong></div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2>Options Read</h2>
+          <span id="liquidityTag" class="tag">No data</span>
+        </div>
+        <div class="metric-grid options-grid">
+          <div class="metric-card"><span class="label">Spot</span><strong id="spotValue">-</strong></div>
+          <div class="metric-card"><span class="label">PCR</span><strong id="pcrValue">-</strong></div>
+          <div class="metric-card"><span class="label">PE Support</span><strong id="peSupportValue">-</strong></div>
+          <div class="metric-card"><span class="label">CE Resistance</span><strong id="ceResistanceValue">-</strong></div>
+          <div class="metric-card"><span class="label">Combined IV</span><strong id="combinedIvValue">-</strong></div>
+          <div class="metric-card"><span class="label">IV Bias</span><strong id="ivBiasValue">-</strong></div>
+          <div class="metric-card"><span class="label">Trap Risk</span><strong id="trapRiskValue">-</strong></div>
+          <div class="metric-card"><span class="label">Deep Fill Score</span><strong id="deepFillScoreValue">-</strong></div>
+          <div class="metric-card"><span class="label">Deep Fill Zone</span><strong id="deepFillZoneValue">-</strong></div>
+          <div class="metric-card"><span class="label">Deep Fill State</span><strong id="deepFillStateValue">-</strong></div>
+          <div class="metric-card wide"><span class="label">Trap Note</span><strong id="trapHintValue">-</strong></div>
+          <div class="metric-card wide danger-card"><span class="label">Deep Fill Note</span><strong id="deepFillHintValue">-</strong></div>
+          <div class="metric-card wide"><span class="label">Suggested Setup</span><strong id="setupValue">-</strong></div>
+          <div class="metric-card wide"><span class="label">Best SL</span><strong id="slValue">-</strong></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="grid tables-grid">
+      <article class="panel">
+        <div class="panel-head"><h2>Best CE Candidates</h2><span class="tag">Ranked</span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Strike</th><th>LTP</th><th>OI</th><th>Vol</th><th>IV</th><th>Score</th></tr></thead>
+            <tbody id="ceRows"><tr><td colspan="6">No CE data yet.</td></tr></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head"><h2>Best PE Candidates</h2><span class="tag">Ranked</span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Strike</th><th>LTP</th><th>OI</th><th>Vol</th><th>IV</th><th>Score</th></tr></thead>
+            <tbody id="peRows"><tr><td colspan="6">No PE data yet.</td></tr></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <section class="grid tables-grid">
+      <article class="panel">
+        <div class="panel-head"><h2>Top CE Walls</h2><span class="tag">Resistance Map</span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Strike</th><th>CE OI</th><th>CE Vol</th><th>Spread</th></tr></thead>
+            <tbody id="ceWallRows"><tr><td colspan="4">No resistance map yet.</td></tr></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head"><h2>Top PE Walls</h2><span class="tag">Support Map</span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Strike</th><th>PE OI</th><th>PE Vol</th><th>Spread</th></tr></thead>
+            <tbody id="peWallRows"><tr><td colspan="4">No support map yet.</td></tr></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ── Limit Order Clusters ────────────────────────────────────────────── -->
+    <section class="panel loc-panel" id="locSection">
+      <div class="panel-head">
+        <h2>🧲 Limit Order Clusters</h2>
+        <span id="locTag" class="tag">No data</span>
+      </div>
+      <p class="subtle compact" style="margin-bottom:12px">
+        Underlying ke intraday bars mein <strong>high volume + small body + wick</strong>
+        wale bars = bade players ke limit orders fill ho rahe the. Jab spot in levels
+        par wapas aata hai → <strong>strong reaction expected</strong>.
+        Neeche wale = <span style="color:#166534;font-weight:700">Buy Walls</span> &nbsp;|&nbsp;
+        Upar wale = <span style="color:#b91c1c;font-weight:700">Sell Walls</span>
+      </p>
+      <div class="metric-grid" style="margin-bottom:14px">
+        <div class="metric-card loc-top-card">
+          <span class="label">Nearest Buy Wall</span>
+          <strong id="locNearBuy" class="loc-big-buy">—</strong>
+        </div>
+        <div class="metric-card">
+          <span class="label">Buy Wall Score</span>
+          <strong id="locNearBuyScore">—</strong>
+        </div>
+        <div class="metric-card">
+          <span class="label">ATR Distance</span>
+          <strong id="locNearBuyAtr">—</strong>
+        </div>
+        <div class="metric-card">
+          <span class="label">Touch Count</span>
+          <strong id="locNearBuyTouch">—</strong>
+        </div>
+        <div class="metric-card wide danger-card">
+          <span class="label">📌 Buy Wall Trade Hint</span>
+          <strong id="locNearBuyHint">—</strong>
+        </div>
+        <div class="metric-card wide">
+          <span class="label">Session Summary</span>
+          <strong id="locSummary">—</strong>
+        </div>
+      </div>
+
+      <!-- Buy Walls table -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+          <div class="panel-head" style="margin-bottom:8px">
+            <h3 style="font-size:0.95rem;margin:0">🟢 Buy Walls (Below Spot)</h3>
+            <span class="tag" id="locBuyCount">0</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Level</th><th>Round</th><th>Vol×</th>
+                  <th>Touches</th><th>Score</th><th>Rating</th>
+                </tr>
+              </thead>
+              <tbody id="locBuyRows">
+                <tr><td colspan="6">No buy walls yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <div class="panel-head" style="margin-bottom:8px">
+            <h3 style="font-size:0.95rem;margin:0">🔴 Sell Walls (Above Spot)</h3>
+            <span class="tag" id="locSellCount">0</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Level</th><th>Round</th><th>Vol×</th>
+                  <th>Touches</th><th>Score</th><th>Rating</th>
+                </tr>
+              </thead>
+              <tbody id="locSellRows">
+                <tr><td colspan="6">No sell walls yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- ── Strike Backfill Section ───────────────────────────────────────── -->
+    <section class="panel backfill-panel">
+      <div class="panel-head">
+        <h2>Strike Backfill Scanner</h2>
+        <span id="backfillTag" class="tag">No data</span>
+        <button id="backfillScanButton" class="ghost" type="button" style="margin-left:auto">Deep Scan (with Bars)</button>
+      </div>
+
+      <!-- Summary strip -->
+      <div class="metric-grid" style="margin-bottom:14px">
+        <div class="metric-card"><span class="label">Total Fills</span><strong id="bfTotal">-</strong></div>
+        <div class="metric-card"><span class="label">Strong Fills</span><strong id="bfStrong">-</strong></div>
+        <div class="metric-card"><span class="label">CE Fills</span><strong id="bfCe">-</strong></div>
+        <div class="metric-card"><span class="label">PE Fills</span><strong id="bfPe">-</strong></div>
+        <div class="metric-card"><span class="label">CE Avg Score</span><strong id="bfCeScore">-</strong></div>
+        <div class="metric-card"><span class="label">PE Avg Score</span><strong id="bfPeScore">-</strong></div>
+        <div class="metric-card wide danger-card"><span class="label">Overall Bias</span><strong id="bfBias">-</strong></div>
+        <div class="metric-card wide"><span class="label">Top Fill Hint</span><strong id="bfTopHint">-</strong></div>
+      </div>
+
+      <!-- Backfill table -->
+      <div class="table-wrap">
+        <table class="data-table" id="backfillTable">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Strike</th>
+              <th>LTP</th>
+              <th>Grav ₹</th>
+              <th>Dist%</th>
+              <th>Vol/OI</th>
+              <th>Spread%</th>
+              <th>IV</th>
+              <th>Delta</th>
+              <th>Fill Type</th>
+              <th>State</th>
+              <th>Score</th>
+              <th>Absorb Qty</th>
+              <th>Buy/Sell</th>
+              <th>OI Flow</th>
+              <th>Bar Confirm</th>
+              <th>Signals</th>
+            </tr>
+          </thead>
+          <tbody id="backfillRows">
+            <tr><td colspan="17">Run "Analyze Symbol" or "Deep Scan" to detect backfills.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+
+    <!-- ── CE/PE Volume Profile Panel (purana) ────────────────────────────────── -->
+    <section class="panel" id="cePeVolumeSection">
+      <div class="panel-head">
+        <h2>CE/PE Volume Profile</h2>
+        <span id="cePeVolTag" class="tag">No data</span>
+      </div>
+      <div style="position:relative;width:100%;height:220px;">
+        <canvas id="cePeVolChart"></canvas>
+      </div>
+    </section>
+
+    <!-- ── ATM±5 Volume Profile Panel ─────────────────────────────────────────── -->
+    <section class="panel" id="atmVolumeSection">
+      <div class="panel-head">
+        <h2>ATM+5 Bullish / ATM−5 Bearish Volume</h2>
+        <span id="atmVolTag" class="tag">No data</span>
+      </div>
+      <div class="metric-row" style="gap:16px;padding:0 4px 8px;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;">
+        <span>ATM: <strong id="atmVolAtm">-</strong></span>
+        <span>CE +5 Total: <strong id="atmVolTotalCe" style="color:#16a34a">-</strong></span>
+        <span>PE −5 Total: <strong id="atmVolTotalPe" style="color:#dc2626">-</strong></span>
+      </div>
+      <div style="position:relative;width:100%;height:220px;">
+        <canvas id="atmVolChart"></canvas>
+      </div>
+    </section>
+
+    <!-- ── ATM±2 Volume Profile Panel ─────────────────────────────────────────── -->
+    <section class="panel" id="atmVolumeSection2">
+      <div class="panel-head">
+        <h2>ATM+2 Bullish / ATM−2 Bearish Volume</h2>
+        <span id="atmVolTag2" class="tag">No data</span>
+      </div>
+      <div class="metric-row" style="gap:16px;padding:0 4px 8px;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;">
+        <span>ATM: <strong id="atmVolAtm2">-</strong></span>
+        <span>CE +2 Total: <strong id="atmVolTotalCe2" style="color:#16a34a">-</strong></span>
+        <span>PE −2 Total: <strong id="atmVolTotalPe2" style="color:#dc2626">-</strong></span>
+      </div>
+      <div style="position:relative;width:100%;height:220px;">
+        <canvas id="atmVolChart2"></canvas>
+      </div>
+    </section>
+
+    <!-- ── GEX Panel ────────────────────────────────────────────────────────── -->
+    <section class="panel" id="gexSection">
+      <div class="panel-head">
+        <h2>Gamma Exposure (GEX)</h2>
+        <span id="gexRegimeTag" class="tag">No data</span>
+      </div>
+      <div class="metric-grid">
+        <div class="metric-card"><span class="label">Pin Strike</span><strong id="gexPinStrike">-</strong></div>
+        <div class="metric-card"><span class="label">Flip Zone</span><strong id="gexFlipStrike">-</strong></div>
+        <div class="metric-card"><span class="label">Near Net GEX</span><strong id="gexNetValue">-</strong></div>
+      </div>
+      <p id="gexHint" class="subtle hint-cell" style="margin:8px 0 10px"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Strike</th><th>Dist</th><th>CE GEX</th><th>PE GEX</th><th>Net GEX ▼</th></tr></thead>
+          <tbody id="gexRows"><tr><td colspan="5">Run Analyze Symbol.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── Liquidity Voids Panel ─────────────────────────────────────────────── -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Liquidity Voids (Vacuum Zones)</h2>
+        <span id="voidsTag" class="tag">No data</span>
+      </div>
+      <p id="voidsHint" class="subtle hint-cell" style="margin:8px 0 10px"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Side</th><th>Zone</th><th>Gap</th><th>ATR</th><th>Severity</th><th>Hint</th></tr></thead>
+          <tbody id="voidRows"><tr><td colspan="6">Run Analyze Symbol.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── Max Pain Panel ───────────────────────────────────────────────────── -->
+    <section class="panel">
+      <div class="panel-head"><h2>Max Pain</h2></div>
+      <div class="metric-grid">
+        <div class="metric-card"><span class="label">Max Pain Strike</span><strong id="maxPainStrike">-</strong></div>
+        <div class="metric-card"><span class="label">Distance from Spot</span><strong id="maxPainDist">-</strong></div>
+        <div class="metric-card"><span class="label">Gravitational Pull</span><strong id="maxPainPull">-</strong></div>
+      </div>
+      <p id="maxPainHint" class="subtle hint-cell" style="margin:8px 0"></p>
+    </section>
+
+    <!-- ── OI Delta Panel ───────────────────────────────────────────────────── -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>OI Change Velocity</h2>
+        <span id="oiDeltaTag" class="tag">First scan</span>
+      </div>
+      <p id="oiDeltaHint" class="subtle hint-cell" style="margin:8px 0 10px"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Strike</th><th>Side</th><th>Action</th><th>Δ OI</th><th>Signal</th></tr></thead>
+          <tbody id="oiDeltaRows"><tr><td colspan="5">Next scan se OI change track hoga.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel status-panel">
+      <div class="panel-head"><h2>Server Status</h2><span class="tag">Client ID Local Only</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <p id="statusMessage" class="subtle" style="margin:0">Ready.</p>
+        <span id="marketStatusTag" class="tag" style="background:#444;color:#aaa">Market: --</span>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="dhan_mm_dashboard.js?v=2"></script>
+</body>
+</html>

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Study Dashboard</title>
+  <link rel="stylesheet" href="study_dashboard.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Single-Window Study Workspace</p>
+        <h1>Trading Study Dashboard</h1>
+        <p class="subtle">
+          One page for live charts, watchlist, and notes. This reduces tab switching, but it does not bypass TradingView account or session limits.
+        </p>
+      </div>
+      <div class="topbar-actions">
+        <label class="field compact">
+          <span>Symbol</span>
+          <input id="symbolInput" type="text" value="NSE:BANKNIFTY" placeholder="NSE:BANKNIFTY">
+        </label>
+        <button id="refreshChartsButton" class="primary">Load / Refresh Charts</button>
+        <button id="openTvButton" class="ghost">Open Main TradingView Tab</button>
+        <button id="resetButton" class="ghost">Reset Local Notes</button>
+      </div>
+    </header>
+
+    <section class="summary-strip">
+      <article class="summary-card">
+        <span class="label">Workflow</span>
+        <strong>1D -> 4H -> 1H</strong>
+        <p>Top-down study inside one workspace.</p>
+      </article>
+      <article class="summary-card">
+        <span class="label">Live Setup</span>
+        <strong>3 Embedded Charts</strong>
+        <p>Daily, 4H, and 1H views update from the same symbol input.</p>
+      </article>
+      <article class="summary-card">
+        <span class="label">Study Layer</span>
+        <strong>Notes + Watchlist</strong>
+        <p>Local autosave keeps your plan beside the charts.</p>
+      </article>
+    </section>
+
+    <section class="engine-strip">
+      <article class="panel engine-panel">
+        <div class="panel-head">
+          <h2>MMPro Engine</h2>
+          <span class="tag">Phase 1</span>
+        </div>
+        <p id="engineStatus" class="subtle">Waiting for data.</p>
+        <div class="engine-cards">
+          <div class="engine-card">
+            <span class="label">State</span>
+            <strong id="stateValue">-</strong>
+          </div>
+          <div class="engine-card">
+            <span class="label">Bias</span>
+            <strong id="biasValue">-</strong>
+          </div>
+          <div class="engine-card">
+            <span class="label">Flow</span>
+            <strong id="flowValue">-</strong>
+          </div>
+          <div class="engine-card">
+            <span class="label">Leaders</span>
+            <strong id="leadersValue">-</strong>
+          </div>
+        </div>
+        <div class="engine-table-wrap">
+          <table class="engine-table">
+            <thead>
+              <tr>
+                <th>TF</th>
+                <th>Trend</th>
+                <th>RVOL</th>
+                <th>Effort</th>
+                <th>Close vs VWAP</th>
+              </tr>
+            </thead>
+            <tbody id="engineRows">
+              <tr>
+                <td colspan="5">No data yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <section class="workspace-grid">
+      <section class="charts-grid">
+        <article class="panel chart-panel">
+          <div class="panel-head">
+            <h2>Top Left: 1D Trend</h2>
+            <span class="tag">Live Chart</span>
+          </div>
+          <p class="subtle chart-copy">Daily bias, higher-timeframe equilibrium, and projected path.</p>
+          <div id="tvChart1D" class="tv-widget"></div>
+        </article>
+
+        <article class="panel chart-panel">
+          <div class="panel-head">
+            <h2>Top Right: 4H Structure</h2>
+            <span class="tag">Live Chart</span>
+          </div>
+          <p class="subtle chart-copy">Structure shifts, acceptance/rejection, and key zones.</p>
+          <div id="tvChart4H" class="tv-widget"></div>
+        </article>
+
+        <article class="panel chart-panel wide-chart">
+          <div class="panel-head">
+            <h2>Bottom Left: 1H Execution</h2>
+            <span class="tag">Live Chart</span>
+          </div>
+          <p class="subtle chart-copy">Execution timing, reactions at levels, and intraday decision-making.</p>
+          <div id="tvChart1H" class="tv-widget large"></div>
+        </article>
+      </section>
+
+      <section class="side-grid">
+        <article class="panel">
+          <div class="panel-head">
+            <h2>Bottom Right: Watchlist / Screener</h2>
+            <span class="tag">Local Tracker</span>
+          </div>
+          <div class="watchlist-toolbar">
+            <input id="watchSymbol" type="text" placeholder="Symbol">
+            <input id="watchSetup" type="text" placeholder="Setup or thesis">
+            <button id="addWatchButton" class="primary">Add</button>
+          </div>
+          <div class="watchlist-table">
+            <div class="watchlist-header">
+              <span>Symbol</span>
+              <span>Setup</span>
+              <span>Status</span>
+              <span>Action</span>
+            </div>
+            <div id="watchlistRows" class="watchlist-rows"></div>
+          </div>
+          <label class="field">
+            <span>Scanner Rules</span>
+            <textarea data-store="scannerRules" rows="5" placeholder="Example: Above flat Kijun after 4H reclaim, leaders firm, RVOL > 1.2..."></textarea>
+          </label>
+        </article>
+
+        <article class="panel compact-panel">
+          <div class="panel-head">
+            <h2>Session Checklist</h2>
+            <span class="tag">Routine</span>
+          </div>
+          <label class="check">
+            <input type="checkbox" data-store="checkDailyLevels">
+            <span>Daily levels marked</span>
+          </label>
+          <label class="check">
+            <input type="checkbox" data-store="check4hContext">
+            <span>4H structure mapped</span>
+          </label>
+          <label class="check">
+            <input type="checkbox" data-store="checkLeaders">
+            <span>Leaders and breadth checked</span>
+          </label>
+          <label class="check">
+            <input type="checkbox" data-store="checkExecution">
+            <span>1H trigger and risk defined</span>
+          </label>
+        </article>
+      </section>
+    </section>
+
+    <section class="notes-grid">
+      <article class="panel">
+        <div class="panel-head">
+          <h2>1D Trend Notes</h2>
+          <span class="tag">Bias & Projection</span>
+        </div>
+        <label class="field">
+          <span>Market Bias</span>
+          <select data-store="dailyBias">
+            <option value="Bullish">Bullish</option>
+            <option value="Neutral">Neutral</option>
+            <option value="Bearish">Bearish</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Primary Structure Read</span>
+          <textarea data-store="dailyStructure" rows="4" placeholder="Trend, cloud position, market phase, major swing structure..."></textarea>
+        </label>
+        <label class="field">
+          <span>Key Daily Levels</span>
+          <textarea data-store="dailyLevels" rows="4" placeholder="PDH, PDL, weekly high/low, flat kijun, span B, value edges..."></textarea>
+        </label>
+        <label class="field">
+          <span>Projected Path</span>
+          <textarea data-store="dailyProjection" rows="5" placeholder="If above X then path to Y. If rejected from Z then target A..."></textarea>
+        </label>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2>4H Structure Notes</h2>
+          <span class="tag">Context & Range</span>
+        </div>
+        <label class="field">
+          <span>Structure State</span>
+          <select data-store="h4State">
+            <option value="Trending">Trending</option>
+            <option value="Balancing">Balancing</option>
+            <option value="Expanding">Expanding</option>
+            <option value="Breaking Down">Breaking Down</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>4H Auction Notes</span>
+          <textarea data-store="h4Notes" rows="4" placeholder="Acceptance, rejection, pullback quality, rotations, impulse pauses..."></textarea>
+        </label>
+        <label class="field">
+          <span>4H Trigger Zones</span>
+          <textarea data-store="h4Zones" rows="4" placeholder="Reclaim zones, resistance shelves, invalidation zones, retest areas..."></textarea>
+        </label>
+        <label class="field">
+          <span>Leader / Breadth Read</span>
+          <textarea data-store="h4Leaders" rows="5" placeholder="Bank leaders, breadth expansion, sector participation, divergence..."></textarea>
+        </label>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2>1H Execution Notes</h2>
+          <span class="tag">Plan & Risk</span>
+        </div>
+        <label class="field">
+          <span>Execution Mode</span>
+          <select data-store="h1Mode">
+            <option value="Wait">Wait</option>
+            <option value="Pullback Buy">Pullback Buy</option>
+            <option value="Breakout Buy">Breakout Buy</option>
+            <option value="Pullback Short">Pullback Short</option>
+            <option value="Breakdown Short">Breakdown Short</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Entry Checklist</span>
+          <textarea data-store="h1Checklist" rows="5" placeholder="Structure alignment, volume confirmation, level hold, option chain support..."></textarea>
+        </label>
+        <label class="field">
+          <span>Trade Plan</span>
+          <textarea data-store="h1Plan" rows="4" placeholder="Entry trigger, stop logic, target logic, scale plan..."></textarea>
+        </label>
+        <label class="field">
+          <span>Execution Notes</span>
+          <textarea data-store="h1Notes" rows="4" placeholder="What happened at the level, who led, what changed..."></textarea>
+        </label>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2>Research Journal</h2>
+          <span class="tag">Persistent Notes</span>
+        </div>
+        <label class="field">
+          <span>Session Journal</span>
+          <textarea data-store="journal" rows="10" placeholder="Write what the market accepted, where auction failed, and what changed your plan..."></textarea>
+        </label>
+      </article>
+    </section>
+  </main>
+
+  <template id="watchRowTemplate">
+    <div class="watch-row">
+      <span class="watch-symbol"></span>
+      <span class="watch-setup"></span>
+      <select class="watch-status">
+        <option value="Watching">Watching</option>
+        <option value="Near Trigger">Near Trigger</option>
+        <option value="Active">Active</option>
+        <option value="Done">Done</option>
+      </select>
+      <button class="ghost small delete-watch">Remove</button>
+    </div>
+  </template>
+
+  <script src="study_dashboard.js"></script>
+</body>
+</html>

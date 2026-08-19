@@ -1,0 +1,262 @@
+{
+  "dna_version": "1.0.0",
+  "name": "Unicorn Panel Options DNA",
+  "model_family": "xgboost",
+  "objective": "multi_head_probability_engine",
+  "primary_use_case": "underlying plus CE-PE plus moneyness-aware directional and reversal intelligence",
+  "assumptions": {
+    "data_source": "live API available for underlying, option chain, greeks, IV, OI, volume, and timestamps",
+    "inference_mode": "rolling intraday",
+    "market_focus": "index or highly liquid single-name options",
+    "bar_interval_priority": [
+      "1m",
+      "3m",
+      "5m",
+      "15m"
+    ]
+  },
+  "prediction_heads": [
+    {
+      "name": "direction_15m",
+      "type": "binary_probability",
+      "label_definition": "1 if forward 15-minute return exceeds net friction threshold and 0 otherwise",
+      "decision_use": "short-horizon directional bias"
+    },
+    {
+      "name": "breakout_validity_15m",
+      "type": "binary_probability",
+      "label_definition": "1 if nearest major support or resistance breaks and accepts beyond level within next 15 minutes",
+      "decision_use": "real break versus fake break"
+    },
+    {
+      "name": "reversal_from_level_15m",
+      "type": "binary_probability",
+      "label_definition": "1 if price rejects nearest cluster and travels at least 0.75 ATR toward opposite side before invalidation",
+      "decision_use": "support or resistance reversal probability"
+    },
+    {
+      "name": "target1_hit",
+      "type": "binary_probability",
+      "label_definition": "1 if primary target cluster is reached before stop or opposite invalidation",
+      "decision_use": "target confidence"
+    },
+    {
+      "name": "target2_hit",
+      "type": "binary_probability",
+      "label_definition": "1 if expansion target cluster is reached after target1",
+      "decision_use": "expansion confidence"
+    }
+  ],
+  "entity_keys": {
+    "underlying": [
+      "symbol",
+      "spot",
+      "spot_return_1m",
+      "spot_return_5m",
+      "spot_return_15m",
+      "rv_5m",
+      "rv_20m",
+      "atr_14",
+      "vwap_distance",
+      "range_position"
+    ],
+    "contract": [
+      "expiry",
+      "strike",
+      "option_type",
+      "moneyness_pct",
+      "days_to_expiry",
+      "delta",
+      "gamma",
+      "vega",
+      "theta",
+      "iv",
+      "ltp",
+      "oi",
+      "oi_change",
+      "volume",
+      "premium_turnover"
+    ]
+  },
+  "feature_families": {
+    "underlying_microstructure": [
+      "spot_return_1m",
+      "spot_return_3m",
+      "spot_return_5m",
+      "spot_return_15m",
+      "spot_acceleration",
+      "atr_norm_range",
+      "vwap_distance_zscore",
+      "realized_vol_ratio_short_long",
+      "rvol_underlying",
+      "trend_regime",
+      "breakout_pressure_proxy"
+    ],
+    "ce_pe_balance": [
+      "total_call_oi",
+      "total_put_oi",
+      "call_put_oi_ratio",
+      "call_put_volume_ratio",
+      "call_put_premium_ratio",
+      "call_put_delta_ratio",
+      "call_put_gamma_ratio",
+      "call_put_vega_ratio",
+      "call_put_theta_ratio",
+      "call_put_iv_spread"
+    ],
+    "moneyness_surface": [
+      "atm_call_iv",
+      "atm_put_iv",
+      "atm_straddle_price",
+      "atm_straddle_as_pct_spot",
+      "otm_1_call_iv",
+      "otm_1_put_iv",
+      "otm_2_call_iv",
+      "otm_2_put_iv",
+      "itm_1_call_iv",
+      "itm_1_put_iv",
+      "skew_25d_proxy",
+      "smile_curvature_proxy",
+      "wing_richness_put_side",
+      "wing_richness_call_side"
+    ],
+    "term_structure": [
+      "front_atm_iv",
+      "next_atm_iv",
+      "front_next_iv_spread",
+      "front_next_skew_spread",
+      "front_next_straddle_spread",
+      "calendar_steepness"
+    ],
+    "flow_and_positioning": [
+      "atm_call_oi_change_5m",
+      "atm_put_oi_change_5m",
+      "otm_call_oi_change_5m",
+      "otm_put_oi_change_5m",
+      "atm_call_volume_burst",
+      "atm_put_volume_burst",
+      "premium_addition_call",
+      "premium_addition_put",
+      "delta_notional_flow_call",
+      "delta_notional_flow_put",
+      "gamma_notional_near_spot",
+      "vega_concentration_front"
+    ],
+    "support_resistance_context": [
+      "nearest_support_distance_atr",
+      "nearest_resistance_distance_atr",
+      "support_cluster_count",
+      "resistance_cluster_count",
+      "support_freshness",
+      "resistance_freshness",
+      "support_attack_count",
+      "resistance_attack_count",
+      "acceptance_above_level",
+      "acceptance_below_level",
+      "failed_break_up",
+      "failed_break_down",
+      "reclaim_strength",
+      "path_friction_to_target1",
+      "path_friction_to_target2"
+    ],
+    "regime_features": [
+      "event_window_flag",
+      "session_bucket",
+      "weekday",
+      "expiry_bucket",
+      "intraday_time_to_close",
+      "days_to_expiry_bucket",
+      "volatility_regime",
+      "gap_regime"
+    ]
+  },
+  "moneyness_buckets": {
+    "atm_band_pct": 0.0035,
+    "near_otm_1_pct": 0.0075,
+    "near_otm_2_pct": 0.015,
+    "far_otm_pct": 0.03,
+    "note": "use dynamic strike bucketing by percentage distance from spot, not fixed strike count only"
+  },
+  "targets_logic": {
+    "primary_target_rule": "nearest valid higher-timeframe cluster in signal direction with minimum friction and non-stale status",
+    "expansion_target_rule": "next cluster beyond primary target or measured move fallback",
+    "invalidation_rule": "opposite side cluster breach with acceptance or max adverse excursion over configured ATR"
+  },
+  "training_design": {
+    "split_style": "purged_walk_forward",
+    "train_window_days": 90,
+    "validation_window_days": 15,
+    "test_window_days": 15,
+    "gap_bars": 5,
+    "retrain_frequency": "daily_or_session_open",
+    "sample_weighting": "higher weight for high-liquidity observations and cleaner label events",
+    "class_imbalance_handling": [
+      "scale_pos_weight",
+      "threshold_tuning",
+      "precision_recall_optimization"
+    ]
+  },
+  "xgboost_core": {
+    "tree_method": "hist",
+    "max_depth": 4,
+    "learning_rate": 0.035,
+    "n_estimators_cap": 1200,
+    "subsample": 0.82,
+    "colsample_bytree": 0.72,
+    "min_child_weight": 6,
+    "gamma": 0.12,
+    "reg_alpha": 0.08,
+    "reg_lambda": 1.3,
+    "max_bin": 256,
+    "early_stopping_rounds": 80,
+    "eval_metric_priority": [
+      "aucpr",
+      "logloss",
+      "brier_proxy"
+    ]
+  },
+  "post_model_calibration": {
+    "method": "sigmoid_or_isotonic_by_sample_size",
+    "rule": "use isotonic only when calibration sample size is comfortably above 1000, otherwise sigmoid",
+    "output_requirement": "all panel probabilities must be calibrated probabilities, not raw margins"
+  },
+  "panel_outputs": {
+    "bias_score": "0_to_100_bull_minus_bear_scaled",
+    "breakout_probability": "0_to_100",
+    "reversal_probability": "0_to_100",
+    "trap_probability": "0_to_100",
+    "target1_confidence": "0_to_100",
+    "target2_confidence": "0_to_100",
+    "liquidity_enough_state": [
+      "NOT_ENOUGH",
+      "BORDERLINE",
+      "READY",
+      "ENOUGH"
+    ],
+    "state_labels": [
+      "BULL_EDGE",
+      "BEAR_EDGE",
+      "TRAP_RISK",
+      "WAIT",
+      "RANGE_REV",
+      "RANGE_BO"
+    ]
+  },
+  "guardrails": {
+    "never_use_future_chain_snapshots": true,
+    "never_mix_expiry_after_signal_time": true,
+    "drop_illiquid_contracts": true,
+    "require_minimum_volume_and_oi": true,
+    "separate_pre_event_and_normal_models": true,
+    "track_feature_drift": true
+  },
+  "feature_priority_doctrine": [
+    "moneyness_surface_and_skew",
+    "ce_pe_flow_as_delta_weighted_notional",
+    "near_spot_gamma_and_oi_change",
+    "acceptance_or_failure_at_support_resistance_clusters",
+    "underlying_regime_and_realized_vol_context",
+    "term_structure_spreads",
+    "stale_vs_fresh_level_state"
+  ]
+}
